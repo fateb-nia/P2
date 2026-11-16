@@ -1,0 +1,35 @@
+version: '3.8'
+
+services:
+  # Banco de Dados MySQL
+  db:
+    image: mysql:8.0
+    container_name: biblioteca_db
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: biblioteca_nia
+      MYSQL_USER: devuser
+      MYSQL_PASSWORD: devpassword
+    ports:
+      - "3306:3306"
+    volumes:
+      - db_data:/var/lib/mysql
+
+  # Backend API PHP (Servidor de Dev Embutido ou FPM)
+  api:
+    build:
+      context: ./backend
+      dockerfile: docker/php/Dockerfile
+    container_name: biblioteca_api
+    restart: always
+    ports:
+      - "8080:8000"
+    volumes:
+      - ./backend:/var/www/html
+    depends_on:
+      - db
+    command: php -S 0.0.0.0:8000 -t /var/www/html/public
+
+volumes:
+  db_data:
