@@ -1,7 +1,4 @@
-version: '3.8'
-
 services:
-  # Banco de Dados MySQL
   db:
     image: mysql:8.0
     container_name: biblioteca_db
@@ -16,11 +13,8 @@ services:
     volumes:
       - db_data:/var/lib/mysql
 
-  # Backend API PHP (Servidor de Dev Embutido ou FPM)
   api:
-    build:
-      context: ./backend
-      dockerfile: docker/php/Dockerfile
+    build: ./backend
     container_name: biblioteca_api
     restart: always
     ports:
