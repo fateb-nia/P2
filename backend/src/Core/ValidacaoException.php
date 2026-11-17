@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Core;
 
-use RuntimeException;
-
-/** Dado de entrada invalido (vira HTTP 422 na API). */
-final class ValidacaoException extends RuntimeException
+/** Dado de entrada invalido (HTTP 422). */
+final class ValidacaoException extends HttpException
 {
+    public function __construct(string $mensagem)
+    {
+        parent::__construct($mensagem, 422);
+    }
 }

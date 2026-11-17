@@ -2,14 +2,17 @@
 
 declare(strict_types=1);
 
-// Autoload PSR-4 simples do namespace App\ (pasta src/). Usado pela API e pelos scripts de bin/.
-spl_autoload_register(function (string $class): void {
-    $prefix = 'App\\';
-    if (strncmp($class, $prefix, strlen($prefix)) !== 0) {
-        return;
+// Autoload do Composer (classes App\ em src/ e bibliotecas em vendor/). Usado pela API e pelos scripts de bin/.
+$autoload = __DIR__ . '/vendor/autoload.php';
+if (!is_file($autoload)) {
+    $msg = 'Dependencias nao instaladas. Rode: docker exec biblioteca_api composer install';
+    if (PHP_SAPI === 'cli') {
+        fwrite(STDERR, $msg . PHP_EOL);
+    } else {
+        http_response_code(500);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['erro' => $msg]);
     }
-    $file = __DIR__ . '/src/' . str_replace('\\', '/', substr($class, strlen($prefix))) . '.php';
-    if (is_file($file)) {
-        require $file;
-    }
-});
+    exit(1);
+}
+require $autoload;
