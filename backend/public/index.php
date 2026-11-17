@@ -5,11 +5,14 @@ declare(strict_types=1);
 require __DIR__ . '/../bootstrap.php';
 
 use App\Auth\AuthService;
+use App\Auth\Contexto;
+use App\Auth\Permissoes;
 use App\Auth\TokenService;
 use App\Config\Database;
 use App\Core\HttpException;
 use App\Core\Response;
 use App\Core\Router;
+use App\Services\PerfilService;
 
 // Erros esperados (HttpException) viram a resposta com o status dela.
 // Os demais: registra no log do container e devolve 500 sem expor detalhes ao cliente.
@@ -39,6 +42,16 @@ if ($raw !== '' && $raw !== false) {
 
 $authorization = $_SERVER['HTTP_AUTHORIZATION'] ?? (function_exists('getallheaders') ? (getallheaders()['Authorization'] ?? null) : null);
 $auth = fn (): AuthService => new AuthService(Database::getConnection(), new TokenService());
+
+$logado = fn (): Contexto => $auth()->autenticar($authorization);
+
+/** ?ativo=1 / ?ativo=0 / ausente */
+$filtroAtivo = function (): ?bool {
+    if (!isset($_GET['ativo']) || $_GET['ativo'] === '') {
+        return null;
+    }
+    return in_array(strtolower((string) $_GET['ativo']), ['1', 'true'], true);
+};
 
 $router = new Router();
 
@@ -72,6 +85,49 @@ $router->add('POST', '/api/v1/auth/logout', function () use ($auth, $authorizati
     $servico = $auth();
     $servico->logout($servico->autenticar($authorization));
     Response::semConteudo();
+});
+
+// RF03 - Perfis
+$router->add('GET', '/api/v1/permissoes', function () use ($logado): void {
+    $logado()->exigir(Permissoes::PERFIS_GERENCIAR);
+    $lista = [];
+    foreach (Permissoes::catalogo() as $codigo => $descricao) {
+        $lista[] = ['codigo' => $codigo, 'descricao' => $descricao];
+    }
+    Response::json($lista);
+});
+
+$router->add('GET', '/api/v1/perfis', function () use ($logado, $filtroAtivo): void {
+    $ctx = $logado();
+    // usuarios.gerenciar precisa listar perfis para escolher um ao cadastrar usuario (RF04).
+    $ctx->exigir(Permissoes::PERFIS_GERENCIAR, Permissoes::USUARIOS_GERENCIAR);
+    Response::json((new PerfilService(Database::getConnection()))->listar($ctx, $filtroAtivo()));
+});
+
+$router->add('GET', '/api/v1/perfis/{id}', function (array $p) use ($logado): void {
+    $ctx = $logado();
+    $ctx->exigir(Permissoes::PERFIS_GERENCIAR, Permissoes::USUARIOS_GERENCIAR);
+    Response::json((new PerfilService(Database::getConnection()))->buscar($ctx, (int) $p['id']));
+});
+
+$router->add('POST', '/api/v1/perfis', function (array $p, array $body) use ($logado): void {
+    $ctx = $logado();
+    $ctx->exigir(Permissoes::PERFIS_GERENCIAR);
+    Response::json((new PerfilService(Database::getConnection()))->criar($ctx, $body), 201);
+});
+
+$router->add('PUT', '/api/v1/perfis/{id}', function (array $p, array $body) use ($logado): void {
+    $ctx = $logado();
+    $ctx->exigir(Permissoes::PERFIS_GERENCIAR);
+    Response::json((new PerfilService(Database::getConnection()))->atualizar($ctx, (int) $p['id'], $body));
+});
+
+$router->add('PATCH', '/api/v1/perfis/{id}/status', function (array $p, array $body) use ($logado): void {
+    $ctx = $logado();
+    $ctx->exigir(Permissoes::PERFIS_GERENCIAR);
+    Response::json(
+        (new PerfilService(Database::getConnection()))->alterarStatus($ctx, (int) $p['id'], $body['ativo'] ?? null)
+    );
 });
 
 $router->dispatch($method, $uri, $body);

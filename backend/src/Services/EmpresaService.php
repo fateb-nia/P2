@@ -69,7 +69,7 @@ final class EmpresaService
             $empresaId = (int) $this->pdo->lastInsertId();
 
             $stmt = $this->pdo->prepare(
-                'INSERT INTO perfis (empresa_id, nome, permissoes, ativo) VALUES (:empresa_id, :nome, :permissoes, 1)'
+                'INSERT INTO perfis (empresa_id, nome, permissoes, sistema, ativo) VALUES (:empresa_id, :nome, :permissoes, 1, 1)'
             );
             $stmt->execute([
                 ':empresa_id' => $empresaId,

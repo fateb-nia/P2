@@ -13,3 +13,4 @@ docker exec -i biblioteca_db mysql -u devuser -pdevpassword biblioteca_nia < bac
 | 001 | schema.sql | 10 tabelas iniciais |
 | 002 | 002_codigo_empresa.sql | codigo unico da empresa (login multiempresa) |
 | 003 | 003_token_versao.sql | versao do token JWT por usuario (logout/revogacao) |
+| 004 | 004_perfil_sistema.sql | perfil Admin de sistema (nao editavel/inativavel) |
