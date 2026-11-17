@@ -1,0 +1,104 @@
+# Biblioteca Virtual Multiempresas — NIA / FATEB
+
+Aplicativo Flutter (pasta `mobile/`) + API REST em PHP 8.1 (pasta `backend/`) + MySQL 8, rodando em Docker.
+
+- Contrato da API: [`backend/API.md`](backend/API.md)
+- Migrations do banco: [`backend/database/migrations/README.md`](backend/database/migrations/README.md)
+
+## Pré-requisitos
+
+- Git
+- Docker Desktop (aberto, com "Engine running")
+- Windows: use o **CMD** nos comandos abaixo (o PowerShell não aceita o redirecionamento `<`).
+
+> **Atenção:** nunca rode `docker volume prune` nem `docker system prune`. Eles agem no Docker inteiro e podem apagar bancos de outros projetos da máquina. Para limpar este projeto, use só `docker compose stop` / `docker compose down` dentro da pasta dele.
+
+## Primeira instalação (máquina nova)
+
+Rode um comando por vez, na pasta onde ficam seus projetos (ex.: `C:\projetos`).
+
+1. Clonar e entrar na pasta
+   ```
+   git clone https://github.com/fateb-nia/P2.git
+   ```
+   ```
+   cd P2
+   ```
+
+2. Criar o `.env` a partir do modelo (o `.env` nunca vai para o Git)
+   ```
+   copy .env.example .env
+   ```
+
+3. Subir os containers
+   ```
+   docker compose up -d --build
+   ```
+
+4. Instalar as dependências PHP
+   ```
+   docker exec biblioteca_api composer install
+   ```
+
+5. Gerar um segredo JWT só seu
+   ```
+   docker exec biblioteca_api php -r "echo bin2hex(random_bytes(32));"
+   ```
+   Copie o texto gerado e cole no `.env`, na linha `JWT_SECRET=` (a linha vem vazia de propósito: sem segredo o login não funciona). Depois recarregue a API:
+   ```
+   docker compose up -d
+   ```
+
+6. Criar as tabelas e aplicar as migrations, **em ordem**
+   ```
+   docker exec -i biblioteca_db mysql -u devuser -pdevpassword biblioteca_nia < backend\database\schema.sql
+   ```
+   ```
+   docker exec -i biblioteca_db mysql -u devuser -pdevpassword biblioteca_nia < backend\database\migrations\002_codigo_empresa.sql
+   ```
+   ```
+   docker exec -i biblioteca_db mysql -u devuser -pdevpassword biblioteca_nia < backend\database\migrations\003_token_versao.sql
+   ```
+
+7. Criar uma empresa de teste com o admin (a senha é pedida no terminal, mínimo 8 caracteres)
+   ```
+   docker exec -it biblioteca_api php bin/criar-empresa.php --nome="FATEB" --codigo=fateb --admin-nome="Seu Nome" --admin-login=admin
+   ```
+
+8. Testar: abra `http://localhost:8080/api/v1/health` — deve aparecer `{"status":"ok","banco":"conectado","versao":"v1"}`.
+
+## Atualizar uma máquina que já tinha o projeto
+
+Depois de um `git pull` que trouxe mudanças no backend:
+
+1. Reconstruir os containers (se `Dockerfile` ou `docker-compose.yaml` mudaram)
+   ```
+   docker compose up -d --build
+   ```
+2. Instalar/atualizar dependências (se `composer.json` ou `composer.lock` mudaram)
+   ```
+   docker exec biblioteca_api composer install
+   ```
+3. Comparar seu `.env` com o `.env.example` e acrescentar as variáveis novas (ex.: `JWT_SECRET`, gerado como no passo 5 acima).
+4. Aplicar **só as migrations que você ainda não aplicou**, em ordem (lista em `backend/database/migrations/README.md`).
+
+Erro `Dependencias nao instaladas` na API = faltou o passo 2.
+Erro `Duplicate column name` numa migration = ela já estava aplicada; pode seguir.
+
+## Uso no dia a dia
+
+| Ação | Comando |
+|---|---|
+| Ligar o ambiente | `docker compose up -d` |
+| Desligar (mantém os dados) | `docker compose stop` |
+| Ver logs da API | `docker compose logs -f api` |
+| Entrar no MySQL | `docker exec -it biblioteca_db mysql -u devuser -pdevpassword biblioteca_nia` |
+
+App Flutter no emulador Android: a API fica em `http://10.0.2.2:8080` (o emulador não enxerga `localhost` da máquina).
+
+## Fluxo de trabalho no Git
+
+- Nunca commitar direto na `main`.
+- Uma branch curta por funcionalidade: `feat/rf03-perfis`, `fix/...`, `docs/...`.
+- Abrir Pull Request para a `main`; a outra pessoa revisa antes do merge.
+- Mensagens de commit: `tipo: descrição` (`feat`, `fix`, `chore`, `docs`).
