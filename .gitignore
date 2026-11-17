@@ -1,0 +1,12 @@
+# Segredos e configuracao local
+.env
+
+# Dependencias PHP
+backend/vendor/
+
+# IDEs e sistema
+.vscode/
+.idea/
+*.log
+Thumbs.db
+.DS_Store
