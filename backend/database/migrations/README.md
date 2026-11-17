@@ -1,0 +1,14 @@
+# Migrations
+
+- `../schema.sql` e a migration 001 (estrutura inicial). Nao editar depois de aplicado.
+- Toda alteracao de banco entra aqui como arquivo novo, numerado em sequencia: `002_...sql`, `003_...sql`.
+- Aplicar na ordem, uma unica vez em cada maquina (CMD, na raiz do projeto):
+
+```
+docker exec -i biblioteca_db mysql -u devuser -pdevpassword biblioteca_nia < backend\database\migrations\002_codigo_empresa.sql
+```
+
+| Numero | Arquivo | O que faz |
+|---|---|---|
+| 001 | schema.sql | 10 tabelas iniciais |
+| 002 | 002_codigo_empresa.sql | codigo unico da empresa (login multiempresa) |
