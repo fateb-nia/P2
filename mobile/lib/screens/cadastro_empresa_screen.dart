@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../core/theme/app_theme.dart';
+import '../core/utils/validators.dart';
 import '../services/api_service.dart';
 
 class CadastroEmpresaScreen extends StatefulWidget {
@@ -11,60 +13,55 @@ class CadastroEmpresaScreen extends StatefulWidget {
 class _CadastroEmpresaScreenState extends State<CadastroEmpresaScreen> {
   final _formKey = GlobalKey<FormState>();
 
-  // Dados da Empresa (RF01)
-  final _nomeEmpresaController = TextEditingController();
-  final _cnpjController = TextEditingController();
-
-  // Dados do Primeiro Administrador (RN02)
-  final _nomeAdminController = TextEditingController();
-  final _emailAdminController = TextEditingController();
-  final _raAdminController = TextEditingController();
-  final _cpfAdminController = TextEditingController();
-  final _senhaController = TextEditingController();
-  final _confirmarSenhaController = TextEditingController();
+  final _nomeEmpresaCtrl = TextEditingController();
+  final _cnpjCtrl = TextEditingController();
+  final _nomeAdminCtrl = TextEditingController();
+  final _emailAdminCtrl = TextEditingController();
+  final _raAdminCtrl = TextEditingController();
+  final _cpfAdminCtrl = TextEditingController();
+  final _senhaAdminCtrl = TextEditingController();
 
   bool _carregando = false;
   bool _ocultarSenha = true;
 
   @override
   void dispose() {
-    _nomeEmpresaController.dispose();
-    _cnpjController.dispose();
-    _nomeAdminController.dispose();
-    _emailAdminController.dispose();
-    _raAdminController.dispose();
-    _cpfAdminController.dispose();
-    _senhaController.dispose();
-    _confirmarSenhaController.dispose();
+    _nomeEmpresaCtrl.dispose();
+    _cnpjCtrl.dispose();
+    _nomeAdminCtrl.dispose();
+    _emailAdminCtrl.dispose();
+    _raAdminCtrl.dispose();
+    _cpfAdminCtrl.dispose();
+    _senhaAdminCtrl.dispose();
     super.dispose();
   }
 
-  Future<void> _salvarCadastro() async {
+  Future<void> _cadastrar() async {
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _carregando = true);
 
     try {
-      final resultado = await ApiService.cadastrarEmpresa(
-        nomeEmpresa: _nomeEmpresaController.text,
-        cnpj: _cnpjController.text,
-        nomeAdmin: _nomeAdminController.text,
-        emailAdmin: _emailAdminController.text,
-        raAdmin: _raAdminController.text,
-        cpfAdmin: _cpfAdminController.text,
-        senhaAdmin: _senhaController.text,
+      final resposta = await ApiService.cadastrarEmpresa(
+        nomeEmpresa: _nomeEmpresaCtrl.text,
+        cnpj: _cnpjCtrl.text,
+        nomeAdmin: _nomeAdminCtrl.text,
+        emailAdmin: _emailAdminCtrl.text,
+        raAdmin: _raAdminCtrl.text,
+        cpfAdmin: _cpfAdminCtrl.text,
+        senhaAdmin: _senhaAdminCtrl.text,
       );
 
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(resultado['mensagem'] ?? 'Cadastro realizado com sucesso!'),
+          content: Text(resposta['mensagem'] ?? 'Empresa cadastrada com sucesso!'),
           backgroundColor: Colors.green.shade700,
         ),
       );
 
-      Navigator.pop(context); // Volta para a tela de Login
+      Navigator.pop(context);
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -81,155 +78,121 @@ class _CadastroEmpresaScreenState extends State<CadastroEmpresaScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Cadastrar Instituição')),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Dados da Empresa / Instituição',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _nomeEmpresaController,
-                decoration: const InputDecoration(
-                  labelText: 'Nome da Instituição / Empresa *',
-                  prefixIcon: Icon(Icons.business),
-                ),
-                validator: (v) =>
-                    (v == null || v.trim().isEmpty) ? 'Informe o nome da empresa' : null,
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _cnpjController,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'CNPJ (Opcional por enquanto)',
-                  hintText: 'Somente números',
-                  prefixIcon: Icon(Icons.badge_outlined),
-                ),
-                validator: (v) {
-                  if (v != null && v.trim().isNotEmpty) {
-                    final digitos = v.replaceAll(RegExp(r'\D'), '');
-                    if (digitos.length != 14) {
-                      return 'Se informado, o CNPJ deve conter 14 dígitos';
-                    }
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 24),
-              Text(
-                'Primeiro Usuário (Administrador)',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                'Este usuário terá acesso total (Admin) para configurar perfis e acervo.',
-                style: TextStyle(fontSize: 12, color: Colors.black54),
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _nomeAdminController,
-                decoration: const InputDecoration(
-                  labelText: 'Nome Completo *',
-                  prefixIcon: Icon(Icons.person_outline),
-                ),
-                validator: (v) =>
-                    (v == null || v.trim().isEmpty) ? 'Informe o nome do administrador' : null,
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _emailAdminController,
-                keyboardType: TextInputType.emailAddress,
-                decoration: const InputDecoration(
-                  labelText: 'E-mail de Acesso *',
-                  prefixIcon: Icon(Icons.email_outlined),
-                ),
-                validator: (v) {
-                  if (v == null || v.trim().isEmpty) return 'Informe o e-mail';
-                  if (!v.contains('@')) return 'Informe um e-mail válido';
-                  return null;
-                },
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextFormField(
-                      controller: _raAdminController,
-                      decoration: const InputDecoration(
-                        labelText: 'RA / Código (Opcional)',
-                        prefixIcon: Icon(Icons.numbers),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: TextFormField(
-                      controller: _cpfAdminController,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'CPF (Opcional)',
-                        prefixIcon: Icon(Icons.credit_card),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _senhaController,
-                obscureText: _ocultarSenha,
-                decoration: InputDecoration(
-                  labelText: 'Senha *',
-                  prefixIcon: const Icon(Icons.lock_outline),
-                  suffixIcon: IconButton(
-                    icon: Icon(_ocultarSenha ? Icons.visibility : Icons.visibility_off),
-                    onPressed: () => setState(() => _ocultarSenha = !_ocultarSenha),
+      appBar: AppBar(
+        title: const Text('Cadastrar Instituição'),
+      ),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24.0),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'Dados da Instituição / Empresa',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: AppTheme.primaryColor,
                   ),
                 ),
-                validator: (v) {
-                  if (v == null || v.isEmpty) return 'Crie uma senha';
-                  if (v.length < 6) return 'Mínimo de 6 caracteres';
-                  return null;
-                },
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _confirmarSenhaController,
-                obscureText: _ocultarSenha,
-                decoration: const InputDecoration(
-                  labelText: 'Confirmar Senha *',
-                  prefixIcon: Icon(Icons.lock_reset),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _nomeEmpresaCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Nome da Instituição *',
+                    prefixIcon: Icon(Icons.business),
+                  ),
+                  validator: (v) =>
+                      (v == null || v.trim().isEmpty) ? 'Informe o nome da instituição' : null,
                 ),
-                validator: (v) {
-                  if (v != _senhaController.text) return 'As senhas não coincidem';
-                  return null;
-                },
-              ),
-              const SizedBox(height: 24),
-              ElevatedButton(
-                onPressed: _carregando ? null : _salvarCadastro,
-                child: _carregando
-                    ? const SizedBox(
-                        height: 22,
-                        width: 22,
-                        child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
-                      )
-                    : const Text('Concluir Cadastro'),
-              ),
-            ],
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _cnpjCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'CNPJ (opcional)',
+                    hintText: 'Somente números (14 dígitos)',
+                    prefixIcon: Icon(Icons.badge_outlined),
+                  ),
+                  validator: Validators.cnpjOpcional,
+                ),
+                const SizedBox(height: 24),
+                const Text(
+                  'Administrador Principal (Admin)',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: AppTheme.primaryColor,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _nomeAdminCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Nome Completo *',
+                    prefixIcon: Icon(Icons.person_outline),
+                  ),
+                  validator: (v) =>
+                      (v == null || v.trim().isEmpty) ? 'Informe o nome do administrador' : null,
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _emailAdminCtrl,
+                  keyboardType: TextInputType.emailAddress,
+                  decoration: const InputDecoration(
+                    labelText: 'E-mail *',
+                    prefixIcon: Icon(Icons.email_outlined),
+                  ),
+                  validator: Validators.email,
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _raAdminCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'RA / Matrícula *',
+                    prefixIcon: Icon(Icons.numbers),
+                  ),
+                  validator: Validators.ra,
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _cpfAdminCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'CPF (opcional)',
+                    prefixIcon: Icon(Icons.credit_card),
+                  ),
+                  validator: (v) => Validators.cpf(v, obrigatorio: false),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _senhaAdminCtrl,
+                  obscureText: _ocultarSenha,
+                  decoration: InputDecoration(
+                    labelText: 'Senha de Acesso (mín. 6 dígitos) *',
+                    prefixIcon: const Icon(Icons.lock_outline),
+                    suffixIcon: IconButton(
+                      icon: Icon(_ocultarSenha ? Icons.visibility : Icons.visibility_off),
+                      onPressed: () => setState(() => _ocultarSenha = !_ocultarSenha),
+                    ),
+                  ),
+                  validator: (v) => Validators.senha(v, obrigatoria: true),
+                ),
+                const SizedBox(height: 28),
+                ElevatedButton(
+                  onPressed: _carregando ? null : _cadastrar,
+                  child: _carregando
+                      ? const SizedBox(
+                          height: 22,
+                          width: 22,
+                          child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.5),
+                        )
+                      : const Text('CONCLUIR CADASTRO'),
+                ),
+              ],
+            ),
           ),
         ),
       ),

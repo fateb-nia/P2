@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'login_screen.dart';
+import 'usuarios_screen.dart';
+import '../core/theme/app_theme.dart';
 
 class HomeScreen extends StatelessWidget {
   final Map<String, dynamic> usuario;
@@ -51,9 +53,34 @@ class HomeScreen extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             if (perfil == 'Admin' || perfil == 'Gestor')
-              const ListTile(
-                leading: Icon(Icons.manage_accounts),
-                title: Text('Gestão de Usuários e Perfis (EV2)'),
+              Card(
+                margin: const EdgeInsets.only(bottom: 12),
+                elevation: 2,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                child: ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                  leading: CircleAvatar(
+                    backgroundColor: AppTheme.primaryColor.withValues(alpha: 0.12),
+                    child: const Icon(Icons.manage_accounts, color: AppTheme.primaryColor),
+                  ),
+                  title: const Text(
+                    'Gestão de Usuários e Perfis',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  subtitle: const Text('Cadastrar, editar e ativar membros (EV2)'),
+                  trailing: const Icon(Icons.chevron_right, color: AppTheme.primaryColor),
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => UsuariosScreen(
+                          empresa: empresa,
+                          perfilLogado: perfil,
+                        ),
+                      ),
+                    );
+                  },
+                ),
               ),
             const ListTile(
               leading: Icon(Icons.menu_book),

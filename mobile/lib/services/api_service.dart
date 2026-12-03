@@ -3,8 +3,52 @@ import 'package:http/http.dart' as http;
 import '../core/constants/api_constants.dart';
 
 class ApiService {
-  // Guarda cadastros feitos em modo simulação para permitir login imediato
-  static final List _usuariosSimulados = [];
+  static final List _usuariosSimulados = [
+    {
+      'id': 1,
+      'nome': 'Ana Beatriz (Admin)',
+      'email': 'admin@teste.com.br',
+      'ra': '2026001',
+      'cpf': '11122233344',
+      'senha': 'admin1',
+      'perfil': 'Admin',
+      'empresa': 'Instituição FATEB / NIA',
+      'ativo': true,
+    },
+    {
+      'id': 2,
+      'nome': 'Mariana Secretaria',
+      'email': 'gestor@teste.com.br',
+      'ra': '2026002',
+      'cpf': '22233344455',
+      'senha': '123456',
+      'perfil': 'Gestor',
+      'empresa': 'Instituição FATEB / NIA',
+      'ativo': true,
+    },
+    {
+      'id': 3,
+      'nome': 'João Bibliotecário',
+      'email': 'operador@teste.com.br',
+      'ra': '2026003',
+      'cpf': '33344455566',
+      'senha': '123456',
+      'perfil': 'Operador',
+      'empresa': 'Instituição FATEB / NIA',
+      'ativo': true,
+    },
+    {
+      'id': 4,
+      'nome': 'Carlos Aluno',
+      'email': 'aluno@teste.com.br',
+      'ra': '2026100',
+      'cpf': '44455566677',
+      'senha': '123456',
+      'perfil': 'Usuario',
+      'empresa': 'Instituição FATEB / NIA',
+      'ativo': true,
+    },
+  ];
 
   static Future<dynamic> verificarConexao() async {
     final uri = Uri.parse(ApiConstants.baseUrl);
@@ -17,7 +61,6 @@ class ApiService {
     }
   }
 
-  /// RF02: Login aceitando E-mail, RA ou CPF + Senha
   static Future<dynamic> login({
     required String identificador,
     required String senha,
@@ -38,8 +81,7 @@ class ApiService {
 
       if (response.statusCode == 200) {
         final dados = jsonDecode(response.body);
-        // Só usa a resposta real da API se ela já contiver o objeto 'usuario'
-        if (dados is Map<String, dynamic> && dados['usuario'] != null) {
+        if (dados is Map && dados['usuario'] != null) {
           return dados;
         }
         return _simularLogin(identificador.trim(), senha);
@@ -50,14 +92,15 @@ class ApiService {
         throw Exception(erro['mensagem'] ?? 'Credenciais inválidas.');
       }
     } catch (e) {
-      if (e.toString().contains('Credenciais') || e.toString().contains('inativo')) {
+      if (e.toString().contains('Credenciais') ||
+          e.toString().contains('inativo') ||
+          e.toString().contains('inválidos')) {
         rethrow;
       }
       return _simularLogin(identificador.trim(), senha);
     }
   }
 
-  /// RF01: Autocadastro de Empresa (CNPJ opcional) + Primeiro Usuário Admin
   static Future<dynamic> cadastrarEmpresa({
     required String nomeEmpresa,
     String? cnpj,
@@ -96,7 +139,7 @@ class ApiService {
         return jsonDecode(response.body);
       } else if (response.statusCode == 200) {
         final dados = jsonDecode(response.body);
-        if (dados is Map<String, dynamic> && dados['sucesso'] == true) {
+        if (dados is Map && dados['sucesso'] == true) {
           return dados;
         }
         return _salvarEmpresaSimulada(nomeEmpresa, nomeAdmin, emailAdmin, raAdmin, cpfAdmin, senhaAdmin);
@@ -114,6 +157,120 @@ class ApiService {
     }
   }
 
+  static Future<dynamic> listarUsuarios({required String empresa}) async {
+    final uri = Uri.parse('${ApiConstants.baseUrl}/api/v1/usuarios');
+    try {
+      final response = await http.get(uri).timeout(const Duration(seconds: 4));
+      if (response.statusCode == 200) {
+        final dados = jsonDecode(response.body);
+        if (dados is Map && dados['usuarios'] != null) {
+          return dados['usuarios'];
+        }
+      }
+    } catch (_) {}
+
+    await Future.delayed(const Duration(milliseconds: 250));
+    return _usuariosSimulados
+        .where((u) => u['empresa'] == empresa)
+        .toList();
+  }
+
+  static Future<dynamic> cadastrarUsuario({
+    required String empresa,
+    required String nome,
+    required String email,
+    required String ra,
+    required String cpf,
+    required String perfil,
+    required String senha,
+  }) async {
+    await Future.delayed(const Duration(milliseconds: 350));
+    final raLimpo = ra.trim();
+    if (raLimpo.isNotEmpty) {
+      final raDuplicado = _usuariosSimulados.any(
+        (u) => u['empresa'] == empresa && (u['ra'] ?? '').toString() == raLimpo,
+      );
+      if (raDuplicado) {
+        throw Exception('Já existe um usuário com o RA "$raLimpo" nesta instituição.');
+      }
+    }
+
+    final novoUsuario = {
+      'id': _usuariosSimulados.length + 1,
+      'nome': nome.trim(),
+      'email': email.trim().toLowerCase(),
+      'ra': raLimpo,
+      'cpf': cpf.trim(),
+      'senha': senha,
+      'perfil': perfil,
+      'empresa': empresa,
+      'ativo': true,
+    };
+    _usuariosSimulados.add(novoUsuario);
+
+    return {
+      'sucesso': true,
+      'mensagem': 'Usuário cadastrado com sucesso!',
+      'usuario': novoUsuario,
+    };
+  }
+
+  static Future<dynamic> editarUsuario({
+    required int id,
+    required String empresa,
+    required String nome,
+    required String email,
+    required String ra,
+    required String cpf,
+    required String perfil,
+    String? novaSenha,
+  }) async {
+    await Future.delayed(const Duration(milliseconds: 300));
+    final raLimpo = ra.trim();
+
+    if (raLimpo.isNotEmpty) {
+      final raDuplicado = _usuariosSimulados.any(
+        (u) =>
+            u['id'] != id &&
+            u['empresa'] == empresa &&
+            (u['ra'] ?? '').toString() == raLimpo,
+      );
+      if (raDuplicado) {
+        throw Exception('Já existe outro usuário com o RA "$raLimpo" nesta instituição.');
+      }
+    }
+
+    for (final u in _usuariosSimulados) {
+      if (u['id'] == id) {
+        u['nome'] = nome.trim();
+        u['email'] = email.trim().toLowerCase();
+        u['ra'] = raLimpo;
+        u['cpf'] = cpf.trim();
+        u['perfil'] = perfil;
+        if (novaSenha != null && novaSenha.trim().isNotEmpty) {
+          u['senha'] = novaSenha.trim();
+        }
+        break;
+      }
+    }
+
+    return {'sucesso': true, 'mensagem': 'Cadastro atualizado!'};
+  }
+
+  static Future<dynamic> alternarStatusUsuario({
+    required int id,
+    required bool ativo,
+  }) async {
+    await Future.delayed(const Duration(milliseconds: 200));
+    for (final u in _usuariosSimulados) {
+      if (u['id'] == id) {
+        u['ativo'] = ativo;
+        break;
+      }
+    }
+    return {'sucesso': true};
+  }
+
   static Future<dynamic> _salvarEmpresaSimulada(
     String nomeEmpresa,
     String nomeAdmin,
@@ -122,9 +279,10 @@ class ApiService {
     String? cpfAdmin,
     String senhaAdmin,
   ) async {
-    await Future.delayed(const Duration(milliseconds: 500));
+    await Future.delayed(const Duration(milliseconds: 400));
 
     _usuariosSimulados.add({
+      'id': _usuariosSimulados.length + 1,
       'nome': nomeAdmin.trim(),
       'email': emailAdmin.trim().toLowerCase(),
       'ra': raAdmin?.trim() ?? '',
@@ -132,6 +290,7 @@ class ApiService {
       'senha': senhaAdmin,
       'perfil': 'Admin',
       'empresa': nomeEmpresa.trim(),
+      'ativo': true,
     });
 
     return {
@@ -142,14 +301,17 @@ class ApiService {
   }
 
   static Future<dynamic> _simularLogin(String identificador, String senha) async {
-    await Future.delayed(const Duration(milliseconds: 400));
+    await Future.delayed(const Duration(milliseconds: 350));
     final idLower = identificador.toLowerCase();
 
-    // 1. Verifica se é um usuário recém-cadastrado na tela "Cadastre-se"
     for (final u in _usuariosSimulados) {
-      final bateIdentificador =
-          u['email'] == idLower || (u['ra'] != '' && u['ra'] == identificador) || (u['cpf'] != '' && u['cpf'] == identificador);
+      final bateIdentificador = u['email'] == idLower ||
+          (u['ra'] != '' && u['ra'] == identificador) ||
+          (u['cpf'] != '' && u['cpf'] == identificador);
       if (bateIdentificador) {
+        if (u['ativo'] == false) {
+          throw Exception('Usuário inativo. Contate a administração.');
+        }
         if (u['senha'] != senha) {
           throw Exception('Credenciais inválidas.');
         }
@@ -165,24 +327,6 @@ class ApiService {
       }
     }
 
-    // 2. Logins genéricos de teste por palavra-chave
-    String perfil = 'Usuario';
-    if (idLower.contains('admin')) {
-      perfil = 'Admin';
-    } else if (idLower.contains('gestor')) {
-      perfil = 'Gestor';
-    } else if (idLower.contains('operador') || idLower.contains('biblio')) {
-      perfil = 'Operador';
-    }
-
-    return {
-      'sucesso': true,
-      'usuario': {
-        'nome': 'Usuário Teste ($perfil)',
-        'identificador': identificador,
-        'perfil': perfil,
-        'empresa': 'Instituição FATEB / NIA',
-      }
-    };
+    throw Exception('Usuário ou senha inválidos.');
   }
 }
