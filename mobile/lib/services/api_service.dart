@@ -3,6 +3,10 @@ import 'package:http/http.dart' as http;
 import '../core/constants/api_constants.dart';
 
 class ApiService {
+  // ===========================================================================
+  // DADOS SIMULADOS EM MEMÓRIA (EV1, EV2 e EV3)
+  // ===========================================================================
+
   static final List _usuariosSimulados = [
     {
       'id': 1,
@@ -50,10 +54,98 @@ class ApiService {
     },
   ];
 
+  // Cadastros Auxiliares Padronizados (Categorias, Autores e Editoras)
+  static final List _categoriasSimuladas = [
+    {'id': 1, 'empresa': 'Instituição FATEB / NIA', 'nome': 'Tecnologia'},
+    {'id': 2, 'empresa': 'Instituição FATEB / NIA', 'nome': 'Administração'},
+    {'id': 3, 'empresa': 'Instituição FATEB / NIA', 'nome': 'Direito'},
+    {'id': 4, 'empresa': 'Instituição FATEB / NIA', 'nome': 'Literatura'},
+  ];
+
+  static final List _autoresSimulados = [
+    {'id': 1, 'empresa': 'Instituição FATEB / NIA', 'nome': 'Robert C. Martin'},
+    {'id': 2, 'empresa': 'Instituição FATEB / NIA', 'nome': 'Marco Tulio Valente'},
+    {'id': 3, 'empresa': 'Instituição FATEB / NIA', 'nome': 'Idalberto Chiavenato'},
+    {'id': 4, 'empresa': 'Instituição FATEB / NIA', 'nome': 'Machado de Assis'},
+  ];
+
+  static final List _editorasSimuladas = [
+    {'id': 1, 'empresa': 'Instituição FATEB / NIA', 'nome': 'Alta Books'},
+    {'id': 2, 'empresa': 'Instituição FATEB / NIA', 'nome': 'Independente'},
+    {'id': 3, 'empresa': 'Instituição FATEB / NIA', 'nome': 'Manole'},
+    {'id': 4, 'empresa': 'Instituição FATEB / NIA', 'nome': 'Companhia das Letras'},
+  ];
+
+  static final List _livrosSimulados = [
+    {
+      'id': 1,
+      'empresa': 'Instituição FATEB / NIA',
+      'titulo': 'Código Limpo: Habilidades Práticas do Agile Software',
+      'autor': 'Robert C. Martin',
+      'isbn': '9788576082675',
+      'editora': 'Alta Books',
+      'ano': '2009',
+      'categoria': 'Tecnologia',
+      'sinopse': 'Guia essencial sobre boas práticas de escrita, leitura e refatoração de código de software.',
+      'exemplares': [
+        {'id': 101, 'tombo': 'PAT-001', 'status': 'Disponivel'},
+        {'id': 102, 'tombo': 'PAT-002', 'status': 'Disponivel'},
+        {'id': 103, 'tombo': 'PAT-003', 'status': 'Emprestado'},
+      ],
+    },
+    {
+      'id': 2,
+      'empresa': 'Instituição FATEB / NIA',
+      'titulo': 'Engenharia de Software Moderna',
+      'autor': 'Marco Tulio Valente',
+      'isbn': '9786500019506',
+      'editora': 'Independente',
+      'ano': '2020',
+      'categoria': 'Tecnologia',
+      'sinopse': 'Princípios e práticas atuais de desenvolvimento, requisitos, arquitetura e testes de sistemas.',
+      'exemplares': [
+        {'id': 201, 'tombo': 'PAT-004', 'status': 'Disponivel'},
+        {'id': 202, 'tombo': 'PAT-005', 'status': 'Manutencao'},
+      ],
+    },
+    {
+      'id': 3,
+      'empresa': 'Instituição FATEB / NIA',
+      'titulo': 'Administração: Teoria, Processo e Prática',
+      'autor': 'Idalberto Chiavenato',
+      'isbn': '9788520445501',
+      'editora': 'Manole',
+      'ano': '2014',
+      'categoria': 'Administração',
+      'sinopse': 'Fundamentos clássicos e contemporâneos da gestão organizacional e liderança.',
+      'exemplares': [
+        {'id': 301, 'tombo': 'PAT-006', 'status': 'Emprestado'},
+      ],
+    },
+    {
+      'id': 4,
+      'empresa': 'Instituição FATEB / NIA',
+      'titulo': 'Dom Casmurro',
+      'autor': 'Machado de Assis',
+      'isbn': '9788535910663',
+      'editora': 'Companhia das Letras',
+      'ano': '1899',
+      'categoria': 'Literatura',
+      'sinopse': 'Clássico da literatura brasileira narrado por Bento Santiago sobre memória e ciúme.',
+      'exemplares': [
+        {'id': 401, 'tombo': 'PAT-007', 'status': 'Disponivel'},
+        {'id': 402, 'tombo': 'PAT-008', 'status': 'Disponivel'},
+      ],
+    },
+  ];
+
+  // ===========================================================================
+  // EV1: CONEXÃO, LOGIN E AUTOCADASTRO DE EMPRESA
+  // ===========================================================================
+
   static Future<dynamic> verificarConexao() async {
     final uri = Uri.parse(ApiConstants.baseUrl);
     final response = await http.get(uri).timeout(const Duration(seconds: 5));
-
     if (response.statusCode == 200) {
       return jsonDecode(response.body);
     } else {
@@ -157,22 +249,13 @@ class ApiService {
     }
   }
 
-  static Future<dynamic> listarUsuarios({required String empresa}) async {
-    final uri = Uri.parse('${ApiConstants.baseUrl}/api/v1/usuarios');
-    try {
-      final response = await http.get(uri).timeout(const Duration(seconds: 4));
-      if (response.statusCode == 200) {
-        final dados = jsonDecode(response.body);
-        if (dados is Map && dados['usuarios'] != null) {
-          return dados['usuarios'];
-        }
-      }
-    } catch (_) {}
+  // ===========================================================================
+  // EV2: GESTÃO DE USUÁRIOS E PERFIS
+  // ===========================================================================
 
-    await Future.delayed(const Duration(milliseconds: 250));
-    return _usuariosSimulados
-        .where((u) => u['empresa'] == empresa)
-        .toList();
+  static Future<dynamic> listarUsuarios({required String empresa}) async {
+    await Future.delayed(const Duration(milliseconds: 200));
+    return _usuariosSimulados.where((u) => u['empresa'] == empresa).toList();
   }
 
   static Future<dynamic> cadastrarUsuario({
@@ -184,7 +267,7 @@ class ApiService {
     required String perfil,
     required String senha,
   }) async {
-    await Future.delayed(const Duration(milliseconds: 350));
+    await Future.delayed(const Duration(milliseconds: 300));
     final raLimpo = ra.trim();
     if (raLimpo.isNotEmpty) {
       final raDuplicado = _usuariosSimulados.any(
@@ -207,12 +290,7 @@ class ApiService {
       'ativo': true,
     };
     _usuariosSimulados.add(novoUsuario);
-
-    return {
-      'sucesso': true,
-      'mensagem': 'Usuário cadastrado com sucesso!',
-      'usuario': novoUsuario,
-    };
+    return {'sucesso': true, 'usuario': novoUsuario};
   }
 
   static Future<dynamic> editarUsuario({
@@ -225,15 +303,12 @@ class ApiService {
     required String perfil,
     String? novaSenha,
   }) async {
-    await Future.delayed(const Duration(milliseconds: 300));
+    await Future.delayed(const Duration(milliseconds: 250));
     final raLimpo = ra.trim();
 
     if (raLimpo.isNotEmpty) {
       final raDuplicado = _usuariosSimulados.any(
-        (u) =>
-            u['id'] != id &&
-            u['empresa'] == empresa &&
-            (u['ra'] ?? '').toString() == raLimpo,
+        (u) => u['id'] != id && u['empresa'] == empresa && (u['ra'] ?? '').toString() == raLimpo,
       );
       if (raDuplicado) {
         throw Exception('Já existe outro usuário com o RA "$raLimpo" nesta instituição.');
@@ -253,15 +328,14 @@ class ApiService {
         break;
       }
     }
-
-    return {'sucesso': true, 'mensagem': 'Cadastro atualizado!'};
+    return {'sucesso': true};
   }
 
   static Future<dynamic> alternarStatusUsuario({
     required int id,
     required bool ativo,
   }) async {
-    await Future.delayed(const Duration(milliseconds: 200));
+    await Future.delayed(const Duration(milliseconds: 150));
     for (final u in _usuariosSimulados) {
       if (u['id'] == id) {
         u['ativo'] = ativo;
@@ -271,6 +345,232 @@ class ApiService {
     return {'sucesso': true};
   }
 
+  // ===========================================================================
+  // EV3: CADASTROS AUXILIARES (CATEGORIAS, AUTORES, EDITORAS)
+  // ===========================================================================
+
+  static List _listaAuxiliarPorTipo(String tipo) {
+    if (tipo == 'categoria') return _categoriasSimuladas;
+    if (tipo == 'autor') return _autoresSimulados;
+    return _editorasSimuladas;
+  }
+
+  static Future<dynamic> listarAuxiliar({
+    required String empresa,
+    required String tipo, // 'categoria', 'autor' ou 'editora'
+  }) async {
+    await Future.delayed(const Duration(milliseconds: 150));
+    final lista = _listaAuxiliarPorTipo(tipo);
+    return lista.where((item) => item['empresa'] == empresa).toList();
+  }
+
+  static Future<dynamic> salvarAuxiliar({
+    required String empresa,
+    required String tipo,
+    required String nome,
+    int? idEdicao,
+  }) async {
+    await Future.delayed(const Duration(milliseconds: 200));
+    final nomeLimpo = nome.trim();
+    final lista = _listaAuxiliarPorTipo(tipo);
+
+    final duplicado = lista.any(
+      (item) =>
+          item['empresa'] == empresa &&
+          item['id'] != idEdicao &&
+          (item['nome'] ?? '').toString().toLowerCase() == nomeLimpo.toLowerCase(),
+    );
+
+    if (duplicado) {
+      throw Exception('Já existe um registro com o nome "$nomeLimpo".');
+    }
+
+    if (idEdicao != null) {
+      for (final item in lista) {
+        if (item['id'] == idEdicao) {
+          item['nome'] = nomeLimpo;
+          break;
+        }
+      }
+    } else {
+      lista.add({
+        'id': DateTime.now().millisecondsSinceEpoch,
+        'empresa': empresa,
+        'nome': nomeLimpo,
+      });
+    }
+
+    return {'sucesso': true};
+  }
+
+  // ===========================================================================
+  // EV3: CATÁLOGO E ACERVO DE LIVROS / EXEMPLARES
+  // ===========================================================================
+
+  static Future<dynamic> listarLivros({required String empresa}) async {
+    await Future.delayed(const Duration(milliseconds: 200));
+    return _livrosSimulados.where((l) => l['empresa'] == empresa).toList();
+  }
+
+  static Future<dynamic> cadastrarLivro({
+    required String empresa,
+    required String titulo,
+    required String autor,
+    required String isbn,
+    required String editora,
+    required String ano,
+    required String categoria,
+    required String sinopse,
+    required String tomboInicial,
+    int quantidadeExemplares = 1,
+  }) async {
+    await Future.delayed(const Duration(milliseconds: 300));
+    final isbnLimpo = isbn.trim();
+
+    if (isbnLimpo.isNotEmpty) {
+      final isbnDuplicado = _livrosSimulados.any(
+        (l) => l['empresa'] == empresa && (l['isbn'] ?? '').toString() == isbnLimpo,
+      );
+      if (isbnDuplicado) {
+        throw Exception('Já existe um livro cadastrado com o ISBN "$isbnLimpo" nesta instituição.');
+      }
+    }
+
+    final tomboBase = tomboInicial.trim().toUpperCase();
+    final List exemplares = [];
+
+    for (int i = 0; i < quantidadeExemplares; i++) {
+      final codigoTombo = quantidadeExemplares == 1 ? tomboBase : '$tomboBase-${i + 1}';
+
+      // Valida se tombo já existe na empresa
+      for (final l in _livrosSimulados) {
+        if (l['empresa'] == empresa) {
+          final listaEx = (l['exemplares'] as List?) ?? [];
+          if (listaEx.any((e) => (e['tombo'] ?? '').toString().toUpperCase() == codigoTombo)) {
+            throw Exception('O código de tombo "$codigoTombo" já está em uso no acervo.');
+          }
+        }
+      }
+
+      exemplares.add({
+        'id': DateTime.now().millisecondsSinceEpoch + i,
+        'tombo': codigoTombo,
+        'status': 'Disponivel',
+      });
+    }
+
+    final novoLivro = {
+      'id': _livrosSimulados.length + 1,
+      'empresa': empresa,
+      'titulo': titulo.trim(),
+      'autor': autor.trim(),
+      'isbn': isbnLimpo,
+      'editora': editora.trim(),
+      'ano': ano.trim(),
+      'categoria': categoria,
+      'sinopse': sinopse.trim(),
+      'exemplares': exemplares,
+    };
+
+    _livrosSimulados.add(novoLivro);
+    return {'sucesso': true, 'livro': novoLivro};
+  }
+
+  static Future<dynamic> editarLivro({
+    required int id,
+    required String empresa,
+    required String titulo,
+    required String autor,
+    required String isbn,
+    required String editora,
+    required String ano,
+    required String categoria,
+    required String sinopse,
+  }) async {
+    await Future.delayed(const Duration(milliseconds: 250));
+    final isbnLimpo = isbn.trim();
+
+    if (isbnLimpo.isNotEmpty) {
+      final isbnDuplicado = _livrosSimulados.any(
+        (l) => l['id'] != id && l['empresa'] == empresa && (l['isbn'] ?? '').toString() == isbnLimpo,
+      );
+      if (isbnDuplicado) {
+        throw Exception('Já existe outro livro com o ISBN "$isbnLimpo" nesta instituição.');
+      }
+    }
+
+    for (final l in _livrosSimulados) {
+      if (l['id'] == id) {
+        l['titulo'] = titulo.trim();
+        l['autor'] = autor.trim();
+        l['isbn'] = isbnLimpo;
+        l['editora'] = editora.trim();
+        l['ano'] = ano.trim();
+        l['categoria'] = categoria;
+        l['sinopse'] = sinopse.trim();
+        break;
+      }
+    }
+    return {'sucesso': true};
+  }
+
+  static Future<dynamic> adicionarExemplar({
+    required int livroId,
+    required String empresa,
+    required String tombo,
+  }) async {
+    await Future.delayed(const Duration(milliseconds: 200));
+    final tomboLimpo = tombo.trim().toUpperCase();
+
+    for (final l in _livrosSimulados) {
+      if (l['empresa'] == empresa) {
+        final listaEx = (l['exemplares'] as List?) ?? [];
+        if (listaEx.any((e) => (e['tombo'] ?? '').toString().toUpperCase() == tomboLimpo)) {
+          throw Exception('O código de patrimônio "$tomboLimpo" já está em uso nesta instituição.');
+        }
+      }
+    }
+
+    for (final l in _livrosSimulados) {
+      if (l['id'] == livroId) {
+        (l['exemplares'] as List).add({
+          'id': DateTime.now().millisecondsSinceEpoch,
+          'tombo': tomboLimpo,
+          'status': 'Disponivel',
+        });
+        break;
+      }
+    }
+    return {'sucesso': true};
+  }
+
+  static Future<dynamic> alterarStatusExemplar({
+    required int livroId,
+    required int exemplarId,
+    required String novoStatus,
+  }) async {
+    await Future.delayed(const Duration(milliseconds: 200));
+    for (final l in _livrosSimulados) {
+      if (l['id'] == livroId) {
+        for (final ex in (l['exemplares'] as List)) {
+          if (ex['id'] == exemplarId) {
+            if (ex['status'] == 'Emprestado') {
+              throw Exception('Não é possível alterar manualmente um exemplar que está emprestado.');
+            }
+            ex['status'] = novoStatus;
+            break;
+          }
+        }
+        break;
+      }
+    }
+    return {'sucesso': true};
+  }
+
+  // ===========================================================================
+  // AUXILIARES PRIVADOS DE SIMULAÇÃO
+  // ===========================================================================
+
   static Future<dynamic> _salvarEmpresaSimulada(
     String nomeEmpresa,
     String nomeAdmin,
@@ -279,8 +579,7 @@ class ApiService {
     String? cpfAdmin,
     String senhaAdmin,
   ) async {
-    await Future.delayed(const Duration(milliseconds: 400));
-
+    await Future.delayed(const Duration(milliseconds: 300));
     _usuariosSimulados.add({
       'id': _usuariosSimulados.length + 1,
       'nome': nomeAdmin.trim(),
@@ -292,16 +591,11 @@ class ApiService {
       'empresa': nomeEmpresa.trim(),
       'ativo': true,
     });
-
-    return {
-      'sucesso': true,
-      'modo_simulacao': true,
-      'mensagem': 'Empresa e Administrador cadastrados (Modo Simulação).',
-    };
+    return {'sucesso': true, 'mensagem': 'Empresa cadastrada com sucesso!'};
   }
 
   static Future<dynamic> _simularLogin(String identificador, String senha) async {
-    await Future.delayed(const Duration(milliseconds: 350));
+    await Future.delayed(const Duration(milliseconds: 300));
     final idLower = identificador.toLowerCase();
 
     for (final u in _usuariosSimulados) {
@@ -326,7 +620,6 @@ class ApiService {
         };
       }
     }
-
     throw Exception('Usuário ou senha inválidos.');
   }
 }
