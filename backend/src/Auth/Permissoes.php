@@ -37,4 +37,26 @@ final class Permissoes
     {
         return $codigo === self::TODAS || array_key_exists($codigo, self::catalogo());
     }
+
+    /**
+     * Perfis criados junto com a empresa (contrato do app, 04/12/2026).
+     * Admin e o perfil de sistema (nao editavel). Os demais podem ser editados pela empresa.
+     * Hierarquia: Admin > Gestor > Operador > Usuario (regra anti-escalada usa as permissoes).
+     * @return array<string, list<string>> nome => permissoes
+     */
+    public static function perfisPadrao(): array
+    {
+        return [
+            'Admin' => [self::TODAS],
+            'Gestor' => [
+                self::ACERVO_GERENCIAR, self::EMPRESTIMOS_OPERAR, self::HISTORICO_EMPRESA,
+                self::PERFIS_GERENCIAR, self::RESERVAS_GERENCIAR, self::USUARIOS_GERENCIAR,
+            ],
+            'Operador' => [
+                self::ACERVO_GERENCIAR, self::EMPRESTIMOS_OPERAR, self::HISTORICO_EMPRESA,
+                self::RESERVAS_GERENCIAR, self::USUARIOS_GERENCIAR, // RN22: bibliotecario cadastra no balcao
+            ],
+            'Usuario' => [],
+        ];
+    }
 }

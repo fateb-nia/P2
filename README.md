@@ -65,13 +65,17 @@ Rode um comando por vez, na pasta onde ficam seus projetos (ex.: `C:\projetos`).
    ```
    docker exec -i biblioteca_db mysql -u devuser -pdevpassword biblioteca_nia < backend\database\migrations\005_login_global.sql
    ```
-
-7. Criar uma empresa de teste com o admin (a senha é pedida no terminal, mínimo 8 caracteres; o login do admin precisa ser único no sistema todo)
    ```
-   docker exec -it biblioteca_api php bin/criar-empresa.php --nome="FATEB" --codigo=fateb --admin-nome="Seu Nome" --admin-login=admin
+   docker exec -i biblioteca_db mysql -u devuser -pdevpassword biblioteca_nia < backend\database\migrations\006_contrato_app.sql
    ```
 
-8. Testar: abra `http://localhost:8080/api/v1/health` — deve aparecer `{"status":"ok","banco":"conectado","versao":"v1"}`.
+7. Criar uma empresa de teste: pelo app (tela "Cadastre-se") ou pelo terminal (a senha é pedida, mínimo 6 caracteres)
+   ```
+   docker exec -it biblioteca_api php bin/criar-empresa.php --nome="FATEB" --admin-nome="Seu Nome" --admin-email=seu@email.com
+   ```
+   A empresa nasce com os perfis Admin, Gestor, Operador e Usuario. No app, entre com o e-mail do admin.
+
+8. Testar: abra `http://localhost:8080/` — deve aparecer `{"status":"ok","mensagem":"API Biblioteca NIA rodando!"}`.
 
 ## Atualizar uma máquina que já tinha o projeto
 

@@ -15,7 +15,7 @@ final class Router
 
     public function add(string $method, string $path, callable $handler): void
     {
-        $pattern = '#^' . preg_replace('#\{(\w+)\}#', '(?P<$1>[^/]+)', rtrim($path, '/')) . '$#';
+        $pattern = '#^' . preg_replace('#\{(\w+)\}#', '(?P<$1>[^/]+)', rtrim($path, '/') ?: '/') . '$#';
         $this->routes[] = ['method' => strtoupper($method), 'pattern' => $pattern, 'handler' => $handler];
     }
 
@@ -34,12 +34,12 @@ final class Router
             }
             $params = array_filter($matches, 'is_string', ARRAY_FILTER_USE_KEY);
             ($route['handler'])($params, $body);
-            Response::erro('Handler nao retornou resposta.', 500);
+            Response::erro('Rota não retornou resposta.', 500);
         }
 
         if ($pathExiste) {
-            Response::erro('Metodo nao permitido.', 405);
+            Response::erro('Método não permitido.', 405);
         }
-        Response::erro('Endpoint nao encontrado.', 404);
+        Response::erro('Endpoint não encontrado.', 404);
     }
 }

@@ -1,220 +1,199 @@
 # Contrato da API — v1
 
-Base: `http://localhost:8080/api/v1` (no emulador Android: `http://10.0.2.2:8080/api/v1`)
+Versão combinada com o app em 04/12/2026 (base: "Contrato da API REST — Projeto Biblioteca NIA", com as correções de segurança abaixo).
+
+Base: `http://localhost:8080` (no emulador Android: `http://10.0.2.2:8080`)
 
 ## Convenções
 
-- Corpo das requisições e respostas em JSON UTF-8 (`Content-Type: application/json`).
-- Erro sempre no formato `{"erro": "mensagem"}`. A mensagem pode ser mostrada ao usuário.
-- Rotas protegidas exigem o cabeçalho `Authorization: Bearer <token>`.
-- Qualquer `401` em rota protegida = sessão inválida/expirada → o app deve voltar para a tela de login.
+- JSON UTF-8 (`Content-Type: application/json`).
+- **Sucesso:** `{"sucesso": true, ...}`. Listas vêm em `dados`; um registro vem com o nome dele (`usuario`, `perfil`).
+- **Erro:** `{"sucesso": false, "mensagem": "..."}`. A mensagem pode ser mostrada ao usuário.
+
+### Autenticação (correção 1 — obrigatória)
+- O login devolve um `token`. Em **toda** rota que não for pública, o app envia:
+  `Authorization: Bearer <token>`
+- A empresa vem **sempre do token**. Qualquer `empresa_id` enviado pelo app é **ignorado** (garante RNF01: ninguém mexe em outra empresa trocando um número).
+- Qualquer `401` em rota protegida = sessão inválida/expirada → voltar para o login. A sessão cai na hora se o usuário ou a empresa forem inativados, se a senha for trocada ou após logout.
+- Rotas públicas: `GET /`, `POST /api/v1/empresas`, `POST /api/v1/login`.
 
 | Status | Significado |
 |---|---|
-| 200 | OK |
-| 201 | Criado |
+| 200 / 201 | OK / criado |
 | 204 | OK, sem conteúdo |
-| 400 | JSON malformado |
-| 401 | Não autenticado / credenciais inválidas / sessão expirada |
-| 403 | Autenticado, mas bloqueado (inativo, sem acesso, sem permissão) |
-| 404 | Rota ou registro não encontrado |
+| 400 | Campo obrigatório vazio, dado inválido ou JSON malformado |
+| 401 | Credenciais inválidas, sem token ou sessão expirada |
+| 403 | Bloqueado (inativo, sem acesso, sem permissão) |
+| 404 | Rota ou registro não encontrado (inclusive de outra empresa) |
 | 405 | Método não permitido na rota |
-| 409 | Conflito (duplicado, estado não permite a ação) |
-| 422 | Dados inválidos |
+| 409 | Conflito (duplicado, ambíguo, estado não permite) |
 | 500 | Erro interno (detalhes só no log do servidor) |
 
 ---
 
-## GET /health
+## 1. Acesso e autocadastro (EV1)
 
-Verifica se a API e o banco estão no ar. Pública.
-
-**200**
+### GET /
 ```json
-{"status": "ok", "banco": "conectado", "versao": "v1"}
+{"status": "ok", "mensagem": "API Biblioteca NIA rodando!"}
 ```
+(`GET /api/v1/health` também testa o banco.)
 
----
-
-## POST /auth/login  (RF02)
-
-Pública.
-
-**Requisição**
+### POST /api/v1/empresas — autocadastro (RF01) · pública
+Cria numa transação: empresa ativa, os 4 perfis padrão e o admin (senha em hash).
 ```json
-{"login": "admin", "senha": "********"}
+{
+  "empresa": {"nome": "Instituição FATEB", "cnpj": "12345678000199"},
+  "admin": {"nome": "Ana Beatriz", "email": "ana@fateb.br", "ra": "2026001", "cpf": "11122233344", "senha": "******"}
+}
 ```
-- O login é único no sistema todo, então não é preciso informar a empresa. Maiúsculas/minúsculas no login são ignoradas.
+- Obrigatórios: `empresa.nome`, `admin.nome`, `admin.email`, `admin.senha` (mín. 6).
+- `cnpj` opcional; aceita com ou sem pontuação (guardado só com dígitos, 14). Se informado, único.
+- `ra` e `cpf` opcionais. `email` é único no sistema todo.
+
+**201**
+```json
+{"sucesso": true, "mensagem": "Empresa e Administrador cadastrados com sucesso!", "empresa_id": 1}
+```
+**409** `Já existe uma empresa cadastrada com este CNPJ.` · `Este e-mail já está em uso. ...`
+**400** lista de campos inválidos.
+
+### POST /api/v1/login — multi-identificador (RF02) · pública
+```json
+{"identificador": "ana@fateb.br", "senha": "******"}
+```
+`identificador` = e-mail, RA ou CPF (com ou sem pontuação).
+
+**Correção 2 — ambiguidade:** e-mail é único e sempre funciona. RA só é único dentro da empresa e CPF pode repetir (inclusive ex-aluno com novo RA); se o RA/CPF e a senha baterem com mais de um cadastro válido, a API responde **409** pedindo o e-mail.
 
 **200**
 ```json
 {
+  "sucesso": true,
   "token": "eyJ0eXAiOiJKV1Qi...",
-  "expira_em": "2026-11-18T14:26:31Z",
-  "usuario": {"id": 1, "nome": "Rafael Alencar", "perfil": "Admin", "permissoes": ["*"]},
-  "empresa": {"codigo": "fateb", "nome": "FATEB"}
+  "expira_em": "2026-12-05T13:50:12Z",
+  "usuario": {
+    "id": 1, "nome": "Ana Beatriz", "identificador": "ana@fateb.br",
+    "perfil": "Admin", "permissoes": ["*"],
+    "empresa_id": 1, "empresa": "Instituição FATEB"
+  }
 }
 ```
-- `expira_em` em UTC (ISO 8601). Validade padrão: 24 horas.
-- `permissoes`: lista de permissões do perfil; `"*"` = todas. Use para mostrar/esconder telas e botões (a API valida de novo em cada ação).
+- `expira_em` em UTC; validade padrão 24 h.
+- `empresa_id` é só informativo (a API nunca o aceita de volta).
 
-**Erros**
-| Status | Mensagem | Quando |
-|---|---|---|
-| 422 | `Informe usuário e senha.` | Campo vazio |
-| 401 | `Usuário ou senha inválidos.` | Qualquer dado errado (não diz qual), ou usuário de balcão sem login |
-| 403 | `Empresa inativa. Procure o administrador do sistema.` | Senha certa, empresa inativa |
-| 403 | `Usuário inativo. Procure o administrador da biblioteca.` | Senha certa, usuário inativo |
-| 403 | `Usuário sem acesso ao sistema. Procure o administrador da biblioteca.` | Senha certa, usuário só de balcão (RN22) |
+| Status | Mensagem |
+|---|---|
+| 400 | `Informe o e-mail, RA ou CPF e a senha.` |
+| 401 | `Credenciais inválidas.` (qualquer dado errado; usuário de balcão também) |
+| 403 | `Empresa inativa. ...` · `Usuário inativo. ...` · `Usuário sem acesso ao sistema. ...` (só com a senha certa) |
+| 409 | `Este RA/CPF está ligado a mais de um cadastro. Entre com o seu e-mail.` |
 
----
-
-## GET /auth/me
-
-Protegida. Devolve o usuário do token — use ao abrir o app para validar a sessão salva.
-
-**200**
+### GET /api/v1/auth/me
+Valida a sessão salva ao abrir o app.
 ```json
-{"id": 1, "nome": "Rafael Alencar", "perfil": "Admin", "permissoes": ["*"]}
+{"sucesso": true, "usuario": {"id": 1, "nome": "Ana Beatriz", "perfil": "Admin", "permissoes": ["*"], "empresa_id": 1}}
 ```
 
-**401** `Autenticação necessária.` (sem token) ou `Sessão inválida ou expirada.`
-
-A sessão também cai na hora se o usuário ou a empresa forem inativados (RN01), ou após logout.
-
----
-
-## POST /auth/logout
-
-Protegida. Sem corpo.
-
-**204** sem conteúdo. Invalida os tokens do usuário em **todos** os aparelhos.
+### POST /api/v1/auth/logout
+**204**. Encerra as sessões do usuário em todos os aparelhos.
 
 ---
 
-## Permissões e perfis (RF03)
+## 2. Perfis e permissões (RF03)
 
-Perfil = grupo de permissões. Cada usuário tem **um** perfil. O app usa `permissoes` (do login ou de `/auth/me`) para mostrar ou esconder telas; a API valida de novo em toda ação.
+### Correção 3 — telas por permissão, não por nome
+Toda empresa nasce com 4 perfis padrão. Admin é fixo; os outros três podem ser editados pela empresa (inclusive renomeados), por isso **o app deve decidir o que mostrar pela lista `permissoes`**, não pelo nome do perfil.
 
-Catálogo de permissões:
-
-| Código | Libera |
+| Perfil padrão | Permissões |
 |---|---|
-| `*` | tudo (perfil Admin) |
-| `perfis.gerenciar` | criar, editar e inativar perfis |
-| `usuarios.gerenciar` | cadastrar, editar e inativar usuários |
-| `acervo.gerenciar` | categorias, editoras, autores, livros, exemplares |
-| `emprestimos.operar` | emprestar, devolver e renovar no balcão |
-| `reservas.gerenciar` | cancelar reservas de qualquer usuário |
-| `historico.empresa` | ver o histórico de toda a empresa |
+| Admin | `*` (todas; não editável, não inativável) |
+| Gestor (secretaria) | `perfis.gerenciar`, `usuarios.gerenciar`, `acervo.gerenciar`, `emprestimos.operar`, `reservas.gerenciar`, `historico.empresa` |
+| Operador (bibliotecário) | `usuarios.gerenciar`, `acervo.gerenciar`, `emprestimos.operar`, `reservas.gerenciar`, `historico.empresa` |
+| Usuario (aluno/professor) | nenhuma |
 
-Sem permissão própria (qualquer usuário logado): consultar catálogo, reservar, cancelar as próprias reservas, ver o próprio histórico.
+| Permissão | Libera no app |
+|---|---|
+| `*` | tudo |
+| `perfis.gerenciar` | tela de perfis |
+| `usuarios.gerenciar` | tela de usuários |
+| `acervo.gerenciar` | cadastros do acervo (livros, autores, editoras, categorias, tombos) |
+| `emprestimos.operar` | balcão: emprestar, confirmar devolução, renovar |
+| `reservas.gerenciar` | cancelar reserva de qualquer usuário |
+| `historico.empresa` | histórico de toda a empresa |
 
-Regras:
-- Ninguém concede permissões que o próprio perfil não tem, nem altera um perfil "acima" do seu → **403**.
-- O perfil Admin criado com a empresa (`"sistema": true`) não pode ser editado nem inativado → **409**.
-- Perfil com usuários ativos não pode ser inativado (RN04) → **409**, com a quantidade na mensagem.
-- Perfil de outra empresa responde **404**, como se não existisse.
+Sem permissão própria (qualquer logado): catálogo, reservar, cancelar as próprias reservas, ver o próprio histórico.
+
+**Hierarquia (anti-escalada):** ninguém concede, atribui ou altera algo com permissões que o próprio perfil não tem → **403**. Na prática: Gestor não mexe em Admin; Operador não mexe em Gestor nem em Admin.
 
 Objeto perfil:
 ```json
-{"id": 4, "nome": "Bibliotecário", "permissoes": ["acervo.gerenciar", "emprestimos.operar"], "sistema": false, "ativo": true, "usuarios_ativos": 1}
+{"id": 2, "nome": "Gestor", "permissoes": ["..."], "sistema": false, "ativo": true, "usuarios_ativos": 2}
 ```
 
-### GET /permissoes
-Exige `perfis.gerenciar`. Lista para montar os checkboxes da tela de perfil.
-```json
-[{"codigo": "perfis.gerenciar", "descricao": "Criar, editar e inativar perfis"}, ...]
-```
-
-### GET /perfis
-Exige `perfis.gerenciar` **ou** `usuarios.gerenciar`. Filtro opcional `?ativo=1` (só ativos — use ao escolher o perfil de um usuário novo) ou `?ativo=0`. **200**: lista de perfis, ordenada por nome.
-
-### GET /perfis/{id}
-Mesma permissão. **200** perfil · **404** `Perfil não encontrado.`
-
-### POST /perfis
-Exige `perfis.gerenciar`.
-```json
-{"nome": "Bibliotecário", "permissoes": ["acervo.gerenciar", "emprestimos.operar"]}
-```
-- `permissoes` pode ser lista vazia (ex.: perfil Leitor).
-
-**201** perfil criado · **422** nome vazio/maior que 80, permissão desconhecida, `permissoes` não é lista · **409** `Já existe um perfil com o nome '...'.` · **403** permissão que você não tem.
-
-### PUT /perfis/{id}
-Exige `perfis.gerenciar`. Mesmo corpo do POST (substitui nome e permissões). **200** perfil · **404** · **409** · **422** · **403**.
-
-### PATCH /perfis/{id}/status
-Exige `perfis.gerenciar`. Inativa ou reativa (nunca exclui).
-```json
-{"ativo": false}
-```
-**200** perfil · **409** `Este perfil não pode ser inativado: N usuário(s) ativo(s) usam este perfil. ...` · **422** `ativo` não é true/false.
+| Rota | Permissão | Resposta |
+|---|---|---|
+| `GET /api/v1/permissoes` | `perfis.gerenciar` | `{"sucesso": true, "dados": [{"codigo", "descricao"}]}` |
+| `GET /api/v1/perfis?ativo=1` | `perfis.gerenciar` ou `usuarios.gerenciar` | `{"sucesso": true, "dados": [perfil]}` |
+| `GET /api/v1/perfis/{id}` | idem | `{"sucesso": true, "perfil": {...}}` |
+| `POST /api/v1/perfis` `{"nome", "permissoes": []}` | `perfis.gerenciar` | 201 `{"sucesso": true, "perfil": {...}}` |
+| `PUT /api/v1/perfis/{id}` (mesmo corpo) | `perfis.gerenciar` | 200 |
+| `PATCH /api/v1/perfis/{id}/status` `{"ativo": false}` | `perfis.gerenciar` | 200 · 409 se houver usuários ativos (RN04) |
 
 ---
 
-## Usuários (RF04)
+## 3. Usuários (RF04, EV2)
 
-Todas as rotas exigem `usuarios.gerenciar`. Usuário de outra empresa responde **404**.
+Todas exigem `usuarios.gerenciar`. Usuário de outra empresa → **404**.
 
-Objeto usuário:
+Objeto usuário (formato plano, `perfil` = nome):
 ```json
 {
-  "id": 4, "nome": "Carla", "matricula": "F001", "login": "carla",
-  "acesso_sistema": true, "ativo": true,
-  "perfil": {"id": 4, "nome": "Bibliotecário", "permissoes": ["acervo.gerenciar"]},
-  "criado_em": "2026-11-17 19:43:12"
+  "id": 5, "nome": "Carlos Silva", "email": "carlos@aluno.br", "ra": "2026999", "cpf": "99988877766",
+  "perfil": "Usuario", "perfil_id": 4, "permissoes": [],
+  "acesso_sistema": true, "ativo": true, "criado_em": "2026-12-04 13:50:13"
 }
 ```
 A senha nunca é devolvida.
 
-Regras:
-- `perfil_id` obrigatório; precisa ser um perfil **ativo** da mesma empresa (RN02, RN05).
-- `acesso_sistema` (padrão `true`): com acesso, `login` e `senha` são obrigatórios. Sem acesso (usuário de balcão, RN22), não faz login: `login` e `senha` são ignorados e apagados (RF04 item 5).
-- `login`: único **no sistema todo**; 3 a 80 caracteres (letras, números, `.`, `-`, `_`, `@` — e-mail serve).
-- `senha`: mínimo 8 caracteres.
-- `matricula`: opcional; única dentro da empresa quando informada (RF04 item 6, RN19).
-- Ninguém atribui perfil com permissões que não tem, nem altera usuário com perfil "acima" do seu → **403**.
-- Ninguém troca o próprio perfil, remove o próprio acesso ou se inativa → **409**.
-
-### GET /usuarios
-Filtros opcionais: `?ativo=1` / `?ativo=0`, `?busca=texto` (nome, matrícula ou login). **200**: lista ordenada por nome.
-
-### GET /usuarios/{id}
-**200** usuário · **404** `Usuário não encontrado.`
-
-### POST /usuarios
+### POST /api/v1/usuarios
 ```json
-{"nome": "Carla", "perfil_id": 4, "matricula": "F001", "acesso_sistema": true, "login": "carla", "senha": "********"}
+{"nome": "Carlos Silva", "cpf": "99988877766", "ra": "2026999", "email": "carlos@aluno.br",
+ "perfil": "Usuario", "acesso_sistema": true, "senha": "******"}
 ```
-Usuário de balcão:
-```json
-{"nome": "João", "perfil_id": 5, "matricula": "A123", "acesso_sistema": false}
-```
-**201** usuário · **422** dados inválidos (todos os erros juntos na mensagem) · **409** `Este login já está em uso. Escolha outro.` ou `Já existe um usuário com esta matrícula nesta empresa.` · **403** perfil acima do seu.
+- `empresa_id` **não é enviado** (se vier, é ignorado).
+- `perfil`: nome do perfil (ou `perfil_id`). Precisa estar ativo (RN05).
+- Com `acesso_sistema: true` (padrão): `email` e `senha` (mín. 6) obrigatórios.
+- Com `acesso_sistema: false` (balcão, RN22): não faz login; `senha` é ignorada.
+- `ra`: único dentro da empresa (RN19). `cpf`: 11 dígitos, pode repetir (ex-aluno com novo RA). `email`: único no sistema todo.
 
-### PUT /usuarios/{id}
-Mesmo corpo do POST. **Substitui todos os campos**: envie o usuário completo (campo omitido = apagado, ex.: `matricula`).
-- `senha` é opcional na edição: se vier, troca a senha e **encerra as sessões** abertas desse usuário.
-- Ao dar acesso a quem não tinha, `senha` passa a ser obrigatória.
-- Ao tirar o acesso, as sessões do usuário são encerradas.
+**201** `{"sucesso": true, "usuario": {...}}`
+**409** `Este e-mail já está em uso.` · `Já existe um usuário com este RA nesta empresa.`
+**400** campos inválidos · **403** perfil acima do seu.
 
-**200** usuário · **404** · **409** · **422** · **403**.
+### GET /api/v1/usuarios
+Filtros: `?ativo=1|0`, `?perfil=Operador`, `?busca=texto` (nome, e-mail, RA ou CPF). `{"sucesso": true, "dados": [...]}`
 
-### PATCH /usuarios/{id}/status
-```json
-{"ativo": false}
-```
-Inativa ou reativa (nunca exclui). Usuário inativo perde a sessão na hora e não faz login (RN01).
-**200** usuário · **409** `Você não pode inativar o seu próprio usuário.` ou `O perfil deste usuário está inativo. Troque o perfil antes de reativá-lo.` · **422**.
+### GET /api/v1/usuarios/{id}
+`{"sucesso": true, "usuario": {...}}`
+
+### PUT /api/v1/usuarios/{id}
+Mesmo corpo do POST. **Substitui todos os campos** (campo omitido = apagado).
+- `senha` opcional na edição; se vier, troca e encerra as sessões do usuário.
+- Ninguém troca o próprio perfil nem remove o próprio acesso → 409.
+
+### PATCH /api/v1/usuarios/{id}/status
+`{"ativo": false}` — inativa ou reativa (nunca exclui). Ninguém se inativa → 409.
 
 ---
+
+## Ainda não implementado
+
+- Acervo (RF05–RF11), empréstimos e devolução com confirmação (RF12, RF13, RF17, RF18), reservas e histórico (RF14–RF16).
 
 ## Histórico do contrato
 
 | Data | Mudança |
 |---|---|
-| 2026-11-17 | health, auth/login, auth/me, auth/logout |
-| 2026-11-17 | permissoes, perfis (RF03) |
-| 2026-11-17 | **login sem empresa** (`{login, senha}`); usuarios (RF04) |
+| 2026-11-17 | health, auth, perfis, usuários (versão inicial do backend) |
+| 2026-12-04 | **Contrato do app adotado**: respostas `sucesso`/`mensagem`; `GET /`; autocadastro público; login por e-mail/RA/CPF em `/api/v1/login`; 4 perfis padrão; usuário com e-mail, RA e CPF. Correções: token obrigatório, `empresa_id` só pelo token, ambiguidade de RA/CPF, telas por permissão |

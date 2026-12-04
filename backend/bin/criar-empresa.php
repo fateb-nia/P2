@@ -3,9 +3,9 @@
 declare(strict_types=1);
 
 /*
- * RF01 - Cadastro de empresa pelo administrador da plataforma (MVP: linha de comando).
+ * RF01 pela linha de comando (mesma regra do autocadastro do app: POST /api/v1/empresas).
  * Uso (CMD, na raiz do projeto):
- *   docker exec -it biblioteca_api php bin/criar-empresa.php --nome="FATEB" --codigo=fateb --admin-nome="Fulano" --admin-login=admin [--cnpj=00.000.000/0000-00]
+ *   docker exec -it biblioteca_api php bin/criar-empresa.php --nome="FATEB" --admin-nome="Fulano" --admin-email=fulano@fateb.br [--cnpj=...] [--admin-ra=...] [--admin-cpf=...]
  * A senha do admin e pedida no terminal (nao vai para o historico de comandos).
  */
 
@@ -17,15 +17,14 @@ if (PHP_SAPI !== 'cli') {
 require __DIR__ . '/../bootstrap.php';
 
 use App\Config\Database;
-use App\Core\ConflitoException;
-use App\Core\ValidacaoException;
+use App\Core\HttpException;
 use App\Services\EmpresaService;
 
-$opts = getopt('', ['nome:', 'codigo:', 'cnpj::', 'admin-nome:', 'admin-login:']);
-foreach (['nome', 'codigo', 'admin-nome', 'admin-login'] as $obrigatorio) {
+$opts = getopt('', ['nome:', 'cnpj::', 'admin-nome:', 'admin-email:', 'admin-ra::', 'admin-cpf::']);
+foreach (['nome', 'admin-nome', 'admin-email'] as $obrigatorio) {
     if (!isset($opts[$obrigatorio]) || !is_string($opts[$obrigatorio])) {
         fwrite(STDERR, "Faltou --{$obrigatorio}.\n");
-        fwrite(STDERR, "Uso: php bin/criar-empresa.php --nome=\"...\" --codigo=... --admin-nome=\"...\" --admin-login=... [--cnpj=...]\n");
+        fwrite(STDERR, "Uso: php bin/criar-empresa.php --nome=\"...\" --admin-nome=\"...\" --admin-email=... [--cnpj=...] [--admin-ra=...] [--admin-cpf=...]\n");
         exit(2);
     }
 }
@@ -51,22 +50,23 @@ if ($senha !== lerSenha('Repita a senha: ')) {
     exit(2);
 }
 
+$opcional = fn (string $k): ?string => isset($opts[$k]) && is_string($opts[$k]) ? $opts[$k] : null;
+
 try {
-    $resultado = (new EmpresaService(Database::getConnection()))->criar(
-        $opts['nome'],
-        $opts['codigo'],
-        isset($opts['cnpj']) && is_string($opts['cnpj']) ? $opts['cnpj'] : null,
-        $opts['admin-nome'],
-        $opts['admin-login'],
-        $senha
+    $r = (new EmpresaService(Database::getConnection()))->criar(
+        ['nome' => $opts['nome'], 'cnpj' => $opcional('cnpj')],
+        [
+            'nome' => $opts['admin-nome'],
+            'email' => $opts['admin-email'],
+            'ra' => $opcional('admin-ra'),
+            'cpf' => $opcional('admin-cpf'),
+            'senha' => $senha,
+        ]
     );
-} catch (ValidacaoException | ConflitoException $e) {
+} catch (HttpException $e) {
     fwrite(STDERR, 'Erro: ' . $e->getMessage() . "\n");
     exit(1);
 }
 
-echo "Empresa criada.\n";
-echo "  empresa_id: {$resultado['empresa_id']}\n";
-echo "  perfil Admin id: {$resultado['perfil_id']}\n";
-echo "  usuario admin id: {$resultado['usuario_id']}\n";
-echo "Login no app: usuario={$opts['admin-login']} (codigo da empresa: {$resultado['codigo']})\n";
+echo "Empresa criada (id {$r['empresa_id']}) com os perfis Admin, Gestor, Operador e Usuario.\n";
+echo "Admin: usuario id {$r['usuario_id']}. Login no app: {$opts['admin-email']}\n";

@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Auth\Contexto;
 use App\Core\ConflitoException;
+use App\Core\Documentos;
 use App\Core\HttpException;
 use App\Core\ValidacaoException;
 use PDO;
@@ -14,14 +15,12 @@ use Throwable;
 
 /**
  * RF04 - Cadastrar Usuario (RN02, RN05, RN19, RN22, RNF02), RF10 (editar/inativar).
- * Toda consulta filtra por empresa_id vindo do token (RNF01).
+ * Contrato do app (04/12/2026): identificacao por e-mail, RA e CPF; perfil informado pelo nome.
+ * empresa_id vem SEMPRE do token (Contexto); qualquer empresa_id enviado pelo app e ignorado (RNF01).
  */
 final class UsuarioService
 {
-    private const SENHA_MIN = 8; // Suposicao (mesma do RF01): documento nao define.
-    private const LOGIN_REGEX = '/^[A-Za-z0-9._@-]{3,80}$/'; // Suposicao: permite e-mail como login.
-
-    private const SELECT = 'SELECT u.id, u.nome, u.matricula, u.login, u.acesso_sistema, u.ativo, u.criado_em,
+    private const SELECT = 'SELECT u.id, u.nome, u.email, u.ra, u.cpf, u.acesso_sistema, u.ativo, u.criado_em,
                                    p.id AS perfil_id, p.nome AS perfil_nome, p.permissoes AS perfil_permissoes
                               FROM usuarios u
                               JOIN perfis p ON p.id = u.perfil_id AND p.empresa_id = u.empresa_id';
@@ -31,7 +30,7 @@ final class UsuarioService
     }
 
     /** @return list<array<string, mixed>> */
-    public function listar(Contexto $ctx, ?bool $ativo, ?string $busca): array
+    public function listar(Contexto $ctx, ?bool $ativo, ?string $busca, ?string $perfil): array
     {
         $sql = self::SELECT . ' WHERE u.empresa_id = :empresa';
         $args = [':empresa' => $ctx->empresaId];
@@ -39,13 +38,15 @@ final class UsuarioService
             $sql .= ' AND u.ativo = :ativo';
             $args[':ativo'] = $ativo ? 1 : 0;
         }
+        if ($perfil !== null && trim($perfil) !== '') {
+            $sql .= ' AND p.nome = :perfil';
+            $args[':perfil'] = trim($perfil);
+        }
         $busca = $busca !== null ? trim($busca) : '';
         if ($busca !== '') {
-            $sql .= ' AND (u.nome LIKE :b1 OR u.matricula LIKE :b2 OR u.login LIKE :b3)';
             $like = '%' . addcslashes($busca, '%_\\') . '%';
-            $args[':b1'] = $like;
-            $args[':b2'] = $like;
-            $args[':b3'] = $like;
+            $sql .= ' AND (u.nome LIKE :b1 OR u.email LIKE :b2 OR u.ra LIKE :b3 OR u.cpf LIKE :b4)';
+            $args += [':b1' => $like, ':b2' => $like, ':b3' => $like, ':b4' => $like];
         }
         $sql .= ' ORDER BY u.nome';
 
@@ -73,15 +74,16 @@ final class UsuarioService
 
         try {
             $stmt = $this->pdo->prepare(
-                'INSERT INTO usuarios (empresa_id, perfil_id, nome, matricula, login, senha_hash, acesso_sistema, ativo)
-                 VALUES (:empresa, :perfil, :nome, :matricula, :login, :senha_hash, :acesso, 1)'
+                'INSERT INTO usuarios (empresa_id, perfil_id, nome, email, ra, cpf, senha_hash, acesso_sistema, ativo)
+                 VALUES (:empresa, :perfil, :nome, :email, :ra, :cpf, :senha_hash, :acesso, 1)'
             );
             $stmt->execute([
                 ':empresa' => $ctx->empresaId,
                 ':perfil' => $d['perfil_id'],
                 ':nome' => $d['nome'],
-                ':matricula' => $d['matricula'],
-                ':login' => $d['login'],
+                ':email' => $d['email'],
+                ':ra' => $d['ra'],
+                ':cpf' => $d['cpf'],
                 ':senha_hash' => $d['senha'] !== null ? password_hash($d['senha'], PASSWORD_DEFAULT) : null,
                 ':acesso' => $d['acesso_sistema'] ? 1 : 0,
             ]);
@@ -93,8 +95,8 @@ final class UsuarioService
     }
 
     /**
-     * Substitui os dados do usuario. "senha" e opcional: se vier, troca a senha e
-     * derruba as sessoes abertas desse usuario.
+     * Substitui os dados do usuario. "senha" e opcional: se vier, troca a senha e encerra
+     * as sessoes abertas desse usuario.
      * @return array<string, mixed>
      */
     public function atualizar(Contexto $ctx, int $id, array $dados): array
@@ -104,7 +106,7 @@ final class UsuarioService
         $d = $this->validar($ctx, $dados, $atual);
 
         if ($id === $ctx->usuarioId) {
-            if ($d['perfil_id'] !== $atual['perfil']['id']) {
+            if ($d['perfil_id'] !== $atual['perfil_id']) {
                 throw new ConflitoException('Você não pode trocar o seu próprio perfil.');
             }
             if (!$d['acesso_sistema']) {
@@ -113,19 +115,20 @@ final class UsuarioService
         }
 
         $sql = 'UPDATE usuarios
-                   SET perfil_id = :perfil, nome = :nome, matricula = :matricula, login = :login,
+                   SET perfil_id = :perfil, nome = :nome, email = :email, ra = :ra, cpf = :cpf,
                        acesso_sistema = :acesso';
         $args = [
             ':perfil' => $d['perfil_id'],
             ':nome' => $d['nome'],
-            ':matricula' => $d['matricula'],
-            ':login' => $d['login'],
+            ':email' => $d['email'],
+            ':ra' => $d['ra'],
+            ':cpf' => $d['cpf'],
             ':acesso' => $d['acesso_sistema'] ? 1 : 0,
             ':id' => $id,
             ':empresa' => $ctx->empresaId,
         ];
         if (!$d['acesso_sistema']) {
-            // RN22: sem acesso nao faz login -> remove credenciais e derruba sessoes.
+            // RN22: sem acesso nao faz login -> remove a senha e encerra as sessoes.
             $sql .= ', senha_hash = NULL, token_versao = token_versao + 1';
         } elseif ($d['senha'] !== null) {
             $sql .= ', senha_hash = :senha_hash, token_versao = token_versao + 1';
@@ -153,7 +156,7 @@ final class UsuarioService
         if (!$ativo && $id === $ctx->usuarioId) {
             throw new ConflitoException('Você não pode inativar o seu próprio usuário.');
         }
-        if ($ativo && !$this->perfilAtivo($ctx, $atual['perfil']['id'])) {
+        if ($ativo && !$this->perfilAtivo($ctx, $atual['perfil_id'])) {
             throw new ConflitoException('O perfil deste usuário está inativo. Troque o perfil antes de reativá-lo.');
         }
 
@@ -165,26 +168,29 @@ final class UsuarioService
 
     /**
      * @param array<string, mixed>|null $atual usuario existente (edicao) ou null (cadastro)
-     * @return array{nome: string, perfil_id: int, matricula: ?string, acesso_sistema: bool, login: ?string, senha: ?string}
+     * @return array{nome: string, perfil_id: int, email: ?string, ra: ?string, cpf: ?string, acesso_sistema: bool, senha: ?string}
      */
     private function validar(Contexto $ctx, array $dados, ?array $atual): array
     {
         $nome = trim((string) ($dados['nome'] ?? ''));
-        $perfilId = $dados['perfil_id'] ?? null;
-        $matricula = isset($dados['matricula']) ? trim((string) $dados['matricula']) : '';
+        $email = Documentos::email($dados['email'] ?? null);
+        $ra = trim((string) ($dados['ra'] ?? ''));
+        $cpf = Documentos::somenteDigitos($dados['cpf'] ?? null);
         $acesso = $dados['acesso_sistema'] ?? true;
-        $login = isset($dados['login']) ? trim((string) $dados['login']) : '';
         $senha = isset($dados['senha']) ? (string) $dados['senha'] : '';
 
         $erros = [];
         if ($nome === '' || mb_strlen($nome) > 150) {
             $erros[] = 'nome é obrigatório (até 150 caracteres)';
         }
-        if (!is_int($perfilId)) {
-            $erros[] = 'perfil_id é obrigatório (número do perfil)'; // RF04 item 2
+        if ($email !== '' && !Documentos::emailValido($email)) {
+            $erros[] = 'e-mail inválido';
         }
-        if (mb_strlen($matricula) > 50) {
-            $erros[] = 'matrícula com até 50 caracteres';
+        if (mb_strlen($ra) > 50) {
+            $erros[] = 'RA com até 50 caracteres';
+        }
+        if ($cpf !== '' && !Documentos::cpfValido($cpf)) {
+            $erros[] = 'CPF deve ter 11 dígitos';
         }
         if (!is_bool($acesso)) {
             $erros[] = 'acesso_sistema deve ser true ou false';
@@ -192,35 +198,27 @@ final class UsuarioService
         }
 
         if ($acesso) {
-            // RF04 item 5: login e senha obrigatorios para quem tem acesso ao sistema.
-            if (!preg_match(self::LOGIN_REGEX, $login)) {
-                $erros[] = 'login é obrigatório para quem tem acesso ao sistema (3 a 80 caracteres: letras, números, ponto, hífen, _ ou @)';
+            // Correcao 2 combinada: quem entra no app precisa de e-mail (unico no sistema todo),
+            // para sempre existir um identificador sem ambiguidade.
+            if ($email === '') {
+                $erros[] = 'e-mail é obrigatório para quem tem acesso ao sistema';
             }
-            $precisaSenha = $atual === null || $atual['login'] === null || !$atual['acesso_sistema'];
+            $precisaSenha = $atual === null || !$atual['acesso_sistema'];
             if ($senha === '' && $precisaSenha) {
                 $erros[] = 'senha é obrigatória para quem tem acesso ao sistema';
-            } elseif ($senha !== '' && mb_strlen($senha) < self::SENHA_MIN) {
-                $erros[] = 'senha deve ter pelo menos ' . self::SENHA_MIN . ' caracteres';
+            } elseif ($senha !== '' && mb_strlen($senha) < EmpresaService::SENHA_MIN) {
+                $erros[] = 'senha deve ter pelo menos ' . EmpresaService::SENHA_MIN . ' caracteres';
             }
         } else {
-            // RN22: usuario de balcao nao faz login.
-            $login = '';
-            $senha = '';
+            $senha = ''; // RN22: usuario de balcao nao faz login.
         }
+
+        $perfil = $this->resolverPerfil($ctx, $dados, $atual, $erros);
 
         if ($erros !== []) {
-            throw new ValidacaoException(implode('; ', $erros));
+            throw new ValidacaoException(ucfirst(implode('; ', $erros)) . '.');
         }
 
-        // Perfil precisa ser da mesma empresa e ativo (RN02, RN05).
-        // Na edicao, manter o perfil atual e permitido mesmo que ele tenha sido inativado depois.
-        $mantemPerfil = $atual !== null && $atual['perfil']['id'] === $perfilId;
-        $stmt = $this->pdo->prepare('SELECT permissoes, ativo FROM perfis WHERE id = :id AND empresa_id = :empresa');
-        $stmt->execute([':id' => $perfilId, ':empresa' => $ctx->empresaId]);
-        $perfil = $stmt->fetch();
-        if (!$perfil || (!$mantemPerfil && (int) $perfil['ativo'] !== 1)) {
-            throw new ValidacaoException('perfil_id não existe ou está inativo');
-        }
         // Regra anti-escalada: nao atribui perfil com permissoes que voce nao tem.
         $permissoesPerfil = json_decode((string) $perfil['permissoes'], true) ?: [];
         if (!$ctx->possuiTodas($permissoesPerfil)) {
@@ -229,18 +227,47 @@ final class UsuarioService
 
         return [
             'nome' => $nome,
-            'perfil_id' => $perfilId,
-            'matricula' => $matricula !== '' ? $matricula : null, // RF04 item 6: opcional
+            'perfil_id' => (int) $perfil['id'],
+            'email' => $email !== '' ? $email : null,
+            'ra' => $ra !== '' ? $ra : null,
+            'cpf' => $cpf !== '' ? $cpf : null,
             'acesso_sistema' => $acesso,
-            'login' => $login !== '' ? $login : null,
             'senha' => $senha !== '' ? $senha : null,
         ];
+    }
+
+    /**
+     * Aceita "perfil" (nome, como o app envia) ou "perfil_id". Precisa ser da mesma empresa e ativo
+     * (RN02, RN05); na edicao, manter o perfil atual e permitido mesmo que ele tenha sido inativado.
+     * @param list<string> $erros
+     * @return array{id: int|string, permissoes: string}|null
+     */
+    private function resolverPerfil(Contexto $ctx, array $dados, ?array $atual, array &$erros): ?array
+    {
+        if (isset($dados['perfil_id']) && is_int($dados['perfil_id'])) {
+            $stmt = $this->pdo->prepare('SELECT id, permissoes, ativo FROM perfis WHERE id = :v AND empresa_id = :empresa');
+            $stmt->execute([':v' => $dados['perfil_id'], ':empresa' => $ctx->empresaId]);
+        } elseif (isset($dados['perfil']) && is_string($dados['perfil']) && trim($dados['perfil']) !== '') {
+            $stmt = $this->pdo->prepare('SELECT id, permissoes, ativo FROM perfis WHERE nome = :v AND empresa_id = :empresa');
+            $stmt->execute([':v' => trim($dados['perfil']), ':empresa' => $ctx->empresaId]);
+        } else {
+            $erros[] = 'perfil é obrigatório'; // RF04 item 2
+            return null;
+        }
+
+        $perfil = $stmt->fetch();
+        $mantem = $perfil && $atual !== null && (int) $perfil['id'] === $atual['perfil_id'];
+        if (!$perfil || (!$mantem && (int) $perfil['ativo'] !== 1)) {
+            $erros[] = 'perfil não existe ou está inativo';
+            return null;
+        }
+        return $perfil;
     }
 
     /** Regra anti-escalada: nao edita nem inativa usuario cujo perfil esta "acima" do seu. */
     private function exigirGerenciavel(Contexto $ctx, array $usuario): void
     {
-        if ($usuario['id'] !== $ctx->usuarioId && !$ctx->possuiTodas($usuario['perfil']['permissoes'])) {
+        if ($usuario['id'] !== $ctx->usuarioId && !$ctx->possuiTodas($usuario['permissoes'])) {
             throw new HttpException('Você não pode alterar um usuário com permissões que o seu próprio perfil não tem.', 403);
         }
     }
@@ -255,32 +282,31 @@ final class UsuarioService
     private static function traduzirDuplicado(PDOException $e): Throwable
     {
         if (($e->errorInfo[1] ?? null) === 1062) {
-            if (str_contains($e->getMessage(), 'uk_usuario_login')) {
-                return new ConflitoException('Este login já está em uso. Escolha outro.');
+            if (str_contains($e->getMessage(), 'uk_usuario_email')) {
+                return new ConflitoException('Este e-mail já está em uso.');
             }
-            if (str_contains($e->getMessage(), 'uk_matricula_empresa')) {
-                return new ConflitoException('Já existe um usuário com esta matrícula nesta empresa.'); // RN19
+            if (str_contains($e->getMessage(), 'uk_ra_empresa')) {
+                return new ConflitoException('Já existe um usuário com este RA nesta empresa.'); // RN19
             }
         }
         return $e;
     }
 
-    /** @return array<string, mixed> */
+    /** Formato plano esperado pelo app: "perfil" e o nome do perfil. */
     private static function formatar(array $l): array
     {
         $permissoes = json_decode((string) $l['perfil_permissoes'], true);
         return [
             'id' => (int) $l['id'],
             'nome' => $l['nome'],
-            'matricula' => $l['matricula'],
-            'login' => $l['login'],
+            'email' => $l['email'],
+            'ra' => $l['ra'],
+            'cpf' => $l['cpf'],
+            'perfil' => $l['perfil_nome'],
+            'perfil_id' => (int) $l['perfil_id'],
+            'permissoes' => is_array($permissoes) ? array_values($permissoes) : [],
             'acesso_sistema' => (int) $l['acesso_sistema'] === 1,
             'ativo' => (int) $l['ativo'] === 1,
-            'perfil' => [
-                'id' => (int) $l['perfil_id'],
-                'nome' => $l['perfil_nome'],
-                'permissoes' => is_array($permissoes) ? array_values($permissoes) : [],
-            ],
             'criado_em' => $l['criado_em'],
         ];
     }

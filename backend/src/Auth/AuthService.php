@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Auth;
 
+use App\Core\ConflitoException;
+use App\Core\Documentos;
 use App\Core\HttpException;
 use App\Core\ValidacaoException;
 use PDO;
@@ -11,54 +13,80 @@ use PDO;
 /** RF02 - Efetuar Login, RN01, RN22, RNF03. */
 final class AuthService
 {
-    private const MSG_CREDENCIAIS = 'Usuário ou senha inválidos.';
+    private const MSG_CREDENCIAIS = 'Credenciais inválidas.';
     private const MSG_SESSAO = 'Sessão inválida ou expirada.';
 
     public function __construct(private PDO $pdo, private TokenService $tokens)
     {
     }
 
-    /** @return array<string, mixed> */
-    public function login(string $login, string $senha): array
+    /**
+     * RF02 - login por e-mail, RA ou CPF (contrato do app, 04/12/2026).
+     * - E-mail e unico no sistema todo: sempre identifica uma pessoa.
+     * - RA e unico so dentro da empresa e CPF pode repetir: se mais de um cadastro
+     *   valido tiver o mesmo RA/CPF e a mesma senha, pede para entrar com o e-mail.
+     * @return array<string, mixed>
+     */
+    public function login(string $identificador, string $senha): array
     {
-        $login = trim($login);
-        if ($login === '' || $senha === '') {
-            throw new ValidacaoException('Informe usuário e senha.');
+        $identificador = trim($identificador);
+        if ($identificador === '' || $senha === '') {
+            throw new ValidacaoException('Informe o e-mail, RA ou CPF e a senha.');
         }
 
-        $stmt = $this->pdo->prepare(
-            'SELECT u.id, u.nome, u.senha_hash, u.ativo, u.acesso_sistema, u.token_versao,
-                    e.id AS empresa_id, e.codigo AS empresa_codigo, e.nome AS empresa_nome, e.ativo AS empresa_ativa,
-                    p.nome AS perfil, p.permissoes
-               FROM usuarios u
-               JOIN empresas e ON e.id = u.empresa_id
-               JOIN perfis p ON p.id = u.perfil_id AND p.empresa_id = u.empresa_id
-              WHERE u.login = :login
-              LIMIT 1'
-        );
-        $stmt->execute([':login' => $login]);
-        $u = $stmt->fetch();
+        $base = 'SELECT u.id, u.nome, u.senha_hash, u.ativo, u.acesso_sistema, u.token_versao,
+                        e.id AS empresa_id, e.nome AS empresa_nome, e.ativo AS empresa_ativa,
+                        p.nome AS perfil, p.permissoes
+                   FROM usuarios u
+                   JOIN empresas e ON e.id = u.empresa_id
+                   JOIN perfis p ON p.id = u.perfil_id AND p.empresa_id = u.empresa_id';
 
-        // Mesmo custo de tempo exista ou nao o usuario: nao revela quais logins existem.
-        $hash = ($u && $u['senha_hash'] !== null) ? $u['senha_hash'] : self::hashFicticio();
-        $senhaOk = password_verify($senha, $hash);
+        if (str_contains($identificador, '@')) {
+            $stmt = $this->pdo->prepare($base . ' WHERE u.email = :email LIMIT 1');
+            $stmt->execute([':email' => Documentos::email($identificador)]);
+        } else {
+            $digitos = Documentos::somenteDigitos($identificador);
+            $stmt = $this->pdo->prepare($base . ' WHERE u.ra = :ra OR (:cpf <> \'\' AND u.cpf = :cpf2) LIMIT 10');
+            $stmt->execute([':ra' => $identificador, ':cpf' => $digitos, ':cpf2' => $digitos]);
+        }
+        $candidatos = $stmt->fetchAll();
+
+        // Confere a senha de cada candidato. Sem candidato, gasta o mesmo tempo (nao revela se existe).
+        $senhaOk = [];
+        foreach ($candidatos as $c) {
+            if ($c['senha_hash'] !== null && password_verify($senha, $c['senha_hash'])) {
+                $senhaOk[] = $c;
+            }
+        }
+        if ($candidatos === [] || array_filter($candidatos, fn ($c) => $c['senha_hash'] !== null) === []) {
+            password_verify($senha, self::hashFicticio());
+        }
 
         // RF02 item 2: credencial invalida -> mensagem unica, sem dizer qual campo errou.
-        if (!$u || $u['senha_hash'] === null || !$senhaOk) {
+        if ($senhaOk === []) {
             throw new HttpException(self::MSG_CREDENCIAIS, 401);
         }
 
-        // So depois da senha correta revela o motivo do bloqueio (RF02 itens 3 e 4).
-        if ((int) $u['empresa_ativa'] !== 1) {
-            throw new HttpException('Empresa inativa. Procure o administrador do sistema.', 403);
+        $validos = array_values(array_filter($senhaOk, fn ($c) =>
+            (int) $c['empresa_ativa'] === 1 && (int) $c['ativo'] === 1 && (int) $c['acesso_sistema'] === 1));
+
+        if (count($validos) > 1) {
+            throw new ConflitoException('Este RA/CPF está ligado a mais de um cadastro. Entre com o seu e-mail.');
         }
-        if ((int) $u['ativo'] !== 1) {
-            throw new HttpException('Usuário inativo. Procure o administrador da biblioteca.', 403);
-        }
-        if ((int) $u['acesso_sistema'] !== 1) {
+
+        if ($validos === []) {
+            // So depois da senha correta revela o motivo do bloqueio (RF02 itens 3 e 4).
+            $u = $senhaOk[0];
+            if ((int) $u['empresa_ativa'] !== 1) {
+                throw new HttpException('Empresa inativa. Procure o administrador do sistema.', 403);
+            }
+            if ((int) $u['ativo'] !== 1) {
+                throw new HttpException('Usuário inativo. Procure o administrador da biblioteca.', 403);
+            }
             throw new HttpException('Usuário sem acesso ao sistema. Procure o administrador da biblioteca.', 403);
         }
 
+        $u = $validos[0];
         $sessao = $this->tokens->emitir((int) $u['id'], (int) $u['empresa_id'], (int) $u['token_versao']);
 
         return [
@@ -67,12 +95,11 @@ final class AuthService
             'usuario' => [
                 'id' => (int) $u['id'],
                 'nome' => $u['nome'],
+                'identificador' => $identificador,
                 'perfil' => $u['perfil'],
                 'permissoes' => self::permissoes($u['permissoes']),
-            ],
-            'empresa' => [
-                'codigo' => $u['empresa_codigo'],
-                'nome' => $u['empresa_nome'],
+                'empresa_id' => (int) $u['empresa_id'], // informativo: a API nunca aceita empresa_id vindo do app
+                'empresa' => $u['empresa_nome'],
             ],
         ];
     }

@@ -15,3 +15,4 @@ docker exec -i biblioteca_db mysql -u devuser -pdevpassword biblioteca_nia < bac
 | 003 | 003_token_versao.sql | versao do token JWT por usuario (logout/revogacao) |
 | 004 | 004_perfil_sistema.sql | perfil Admin de sistema (nao editavel/inativavel) |
 | 005 | 005_login_global.sql | login unico no sistema todo (login so com usuario e senha) |
+| 006 | 006_contrato_app.sql | contrato do app: email/RA/CPF, sai login, CNPJ unico, perfis padrao |
