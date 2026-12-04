@@ -54,19 +54,19 @@ class ApiService {
     },
   ];
 
-  // Cadastros Auxiliares Padronizados (Categorias, Autores e Editoras)
   static final List _categoriasSimuladas = [
     {'id': 1, 'empresa': 'Instituição FATEB / NIA', 'nome': 'Tecnologia'},
     {'id': 2, 'empresa': 'Instituição FATEB / NIA', 'nome': 'Administração'},
     {'id': 3, 'empresa': 'Instituição FATEB / NIA', 'nome': 'Direito'},
     {'id': 4, 'empresa': 'Instituição FATEB / NIA', 'nome': 'Literatura'},
+    {'id': 5, 'empresa': 'Instituição FATEB / NIA', 'nome': 'Engenharia de Software'},
   ];
 
   static final List _autoresSimulados = [
-    {'id': 1, 'empresa': 'Instituição FATEB / NIA', 'nome': 'Robert C. Martin'},
-    {'id': 2, 'empresa': 'Instituição FATEB / NIA', 'nome': 'Marco Tulio Valente'},
-    {'id': 3, 'empresa': 'Instituição FATEB / NIA', 'nome': 'Idalberto Chiavenato'},
-    {'id': 4, 'empresa': 'Instituição FATEB / NIA', 'nome': 'Machado de Assis'},
+    {'id': 1, 'empresa': 'Instituição FATEB / NIA', 'nome': 'Robert C. Martin', 'nacionalidade': 'Estados Unidos'},
+    {'id': 2, 'empresa': 'Instituição FATEB / NIA', 'nome': 'Marco Tulio Valente', 'nacionalidade': 'Brasil'},
+    {'id': 3, 'empresa': 'Instituição FATEB / NIA', 'nome': 'Idalberto Chiavenato', 'nacionalidade': 'Brasil'},
+    {'id': 4, 'empresa': 'Instituição FATEB / NIA', 'nome': 'Machado de Assis', 'nacionalidade': 'Brasil'},
   ];
 
   static final List _editorasSimuladas = [
@@ -81,60 +81,72 @@ class ApiService {
       'id': 1,
       'empresa': 'Instituição FATEB / NIA',
       'titulo': 'Código Limpo: Habilidades Práticas do Agile Software',
-      'autor': 'Robert C. Martin',
+      'autores': ['Robert C. Martin'],
       'isbn': '9788576082675',
       'editora': 'Alta Books',
       'ano': '2009',
-      'categoria': 'Tecnologia',
+      'nacionalidade': 'Estados Unidos',
+      'categorias': ['Tecnologia', 'Engenharia de Software'],
+      'localizacao': 'Corredor 2, Coluna 3, Prateleira 5',
+      'capaPath': null,
       'sinopse': 'Guia essencial sobre boas práticas de escrita, leitura e refatoração de código de software.',
       'exemplares': [
-        {'id': 101, 'tombo': 'PAT-001', 'status': 'Disponivel'},
-        {'id': 102, 'tombo': 'PAT-002', 'status': 'Disponivel'},
-        {'id': 103, 'tombo': 'PAT-003', 'status': 'Emprestado'},
+        {'id': 101, 'tombo': 'PAT-001', 'status': 'Disponivel', 'motivo': null},
+        {'id': 102, 'tombo': 'PAT-002', 'status': 'Disponivel', 'motivo': null},
+        {'id': 103, 'tombo': 'PAT-003', 'status': 'Emprestado', 'motivo': null},
       ],
     },
     {
       'id': 2,
       'empresa': 'Instituição FATEB / NIA',
       'titulo': 'Engenharia de Software Moderna',
-      'autor': 'Marco Tulio Valente',
+      'autores': ['Marco Tulio Valente'],
       'isbn': '9786500019506',
       'editora': 'Independente',
       'ano': '2020',
-      'categoria': 'Tecnologia',
+      'nacionalidade': 'Brasil',
+      'categorias': ['Engenharia de Software', 'Tecnologia'],
+      'localizacao': 'Corredor 2, Coluna 1, Prateleira 2',
+      'capaPath': null,
       'sinopse': 'Princípios e práticas atuais de desenvolvimento, requisitos, arquitetura e testes de sistemas.',
       'exemplares': [
-        {'id': 201, 'tombo': 'PAT-004', 'status': 'Disponivel'},
-        {'id': 202, 'tombo': 'PAT-005', 'status': 'Manutencao'},
+        {'id': 201, 'tombo': 'PAT-004', 'status': 'Disponivel', 'motivo': null},
+        {'id': 202, 'tombo': 'PAT-005', 'status': 'Manutencao', 'motivo': null},
       ],
     },
     {
       'id': 3,
       'empresa': 'Instituição FATEB / NIA',
       'titulo': 'Administração: Teoria, Processo e Prática',
-      'autor': 'Idalberto Chiavenato',
+      'autores': ['Idalberto Chiavenato'],
       'isbn': '9788520445501',
       'editora': 'Manole',
       'ano': '2014',
-      'categoria': 'Administração',
+      'nacionalidade': 'Brasil',
+      'categorias': ['Administração'],
+      'localizacao': 'Corredor 1, Coluna 4, Prateleira 1',
+      'capaPath': null,
       'sinopse': 'Fundamentos clássicos e contemporâneos da gestão organizacional e liderança.',
       'exemplares': [
-        {'id': 301, 'tombo': 'PAT-006', 'status': 'Emprestado'},
+        {'id': 301, 'tombo': 'PAT-006', 'status': 'Emprestado', 'motivo': null},
       ],
     },
     {
       'id': 4,
       'empresa': 'Instituição FATEB / NIA',
       'titulo': 'Dom Casmurro',
-      'autor': 'Machado de Assis',
+      'autores': ['Machado de Assis'],
       'isbn': '9788535910663',
       'editora': 'Companhia das Letras',
       'ano': '1899',
-      'categoria': 'Literatura',
+      'nacionalidade': 'Brasil',
+      'categorias': ['Literatura'],
+      'localizacao': 'Corredor 4, Coluna 2, Prateleira 3',
+      'capaPath': null,
       'sinopse': 'Clássico da literatura brasileira narrado por Bento Santiago sobre memória e ciúme.',
       'exemplares': [
-        {'id': 401, 'tombo': 'PAT-007', 'status': 'Disponivel'},
-        {'id': 402, 'tombo': 'PAT-008', 'status': 'Disponivel'},
+        {'id': 401, 'tombo': 'PAT-007', 'status': 'Disponivel', 'motivo': null},
+        {'id': 402, 'tombo': 'PAT-008', 'status': 'Disponivel', 'motivo': null},
       ],
     },
   ];
@@ -267,7 +279,7 @@ class ApiService {
     required String perfil,
     required String senha,
   }) async {
-    await Future.delayed(const Duration(milliseconds: 300));
+    await Future.delayed(const Duration(milliseconds: 250));
     final raLimpo = ra.trim();
     if (raLimpo.isNotEmpty) {
       final raDuplicado = _usuariosSimulados.any(
@@ -357,7 +369,7 @@ class ApiService {
 
   static Future<dynamic> listarAuxiliar({
     required String empresa,
-    required String tipo, // 'categoria', 'autor' ou 'editora'
+    required String tipo,
   }) async {
     await Future.delayed(const Duration(milliseconds: 150));
     final lista = _listaAuxiliarPorTipo(tipo);
@@ -368,6 +380,7 @@ class ApiService {
     required String empresa,
     required String tipo,
     required String nome,
+    String? nacionalidade,
     int? idEdicao,
   }) async {
     await Future.delayed(const Duration(milliseconds: 200));
@@ -389,15 +402,22 @@ class ApiService {
       for (final item in lista) {
         if (item['id'] == idEdicao) {
           item['nome'] = nomeLimpo;
+          if (tipo == 'autor') {
+            item['nacionalidade'] = (nacionalidade ?? '').trim();
+          }
           break;
         }
       }
     } else {
-      lista.add({
+      final novoItem = <String, dynamic>{
         'id': DateTime.now().millisecondsSinceEpoch,
         'empresa': empresa,
         'nome': nomeLimpo,
-      });
+      };
+      if (tipo == 'autor') {
+        novoItem['nacionalidade'] = (nacionalidade ?? '').trim();
+      }
+      lista.add(novoItem);
     }
 
     return {'sucesso': true};
@@ -415,17 +435,20 @@ class ApiService {
   static Future<dynamic> cadastrarLivro({
     required String empresa,
     required String titulo,
-    required String autor,
+    required List<String> autores,
     required String isbn,
     required String editora,
     required String ano,
-    required String categoria,
+    required String nacionalidade,
+    required List<String> categorias,
+    required String localizacao,
+    String? capaPath,
     required String sinopse,
     required String tomboInicial,
     int quantidadeExemplares = 1,
   }) async {
-    await Future.delayed(const Duration(milliseconds: 300));
-    final isbnLimpo = isbn.trim();
+    await Future.delayed(const Duration(milliseconds: 250));
+    final isbnLimpo = isbn.replaceAll(RegExp(r'[^0-9Xx]'), '').toUpperCase();
 
     if (isbnLimpo.isNotEmpty) {
       final isbnDuplicado = _livrosSimulados.any(
@@ -442,7 +465,6 @@ class ApiService {
     for (int i = 0; i < quantidadeExemplares; i++) {
       final codigoTombo = quantidadeExemplares == 1 ? tomboBase : '$tomboBase-${i + 1}';
 
-      // Valida se tombo já existe na empresa
       for (final l in _livrosSimulados) {
         if (l['empresa'] == empresa) {
           final listaEx = (l['exemplares'] as List?) ?? [];
@@ -456,6 +478,7 @@ class ApiService {
         'id': DateTime.now().millisecondsSinceEpoch + i,
         'tombo': codigoTombo,
         'status': 'Disponivel',
+        'motivo': null,
       });
     }
 
@@ -463,11 +486,14 @@ class ApiService {
       'id': _livrosSimulados.length + 1,
       'empresa': empresa,
       'titulo': titulo.trim(),
-      'autor': autor.trim(),
+      'autores': List<String>.from(autores),
       'isbn': isbnLimpo,
       'editora': editora.trim(),
       'ano': ano.trim(),
-      'categoria': categoria,
+      'nacionalidade': nacionalidade.trim(),
+      'categorias': List<String>.from(categorias),
+      'localizacao': localizacao.trim(),
+      'capaPath': capaPath,
       'sinopse': sinopse.trim(),
       'exemplares': exemplares,
     };
@@ -480,15 +506,18 @@ class ApiService {
     required int id,
     required String empresa,
     required String titulo,
-    required String autor,
+    required List<String> autores,
     required String isbn,
     required String editora,
     required String ano,
-    required String categoria,
+    required String nacionalidade,
+    required List<String> categorias,
+    required String localizacao,
+    String? capaPath,
     required String sinopse,
   }) async {
     await Future.delayed(const Duration(milliseconds: 250));
-    final isbnLimpo = isbn.trim();
+    final isbnLimpo = isbn.replaceAll(RegExp(r'[^0-9Xx]'), '').toUpperCase();
 
     if (isbnLimpo.isNotEmpty) {
       final isbnDuplicado = _livrosSimulados.any(
@@ -502,11 +531,14 @@ class ApiService {
     for (final l in _livrosSimulados) {
       if (l['id'] == id) {
         l['titulo'] = titulo.trim();
-        l['autor'] = autor.trim();
+        l['autores'] = List<String>.from(autores);
         l['isbn'] = isbnLimpo;
         l['editora'] = editora.trim();
         l['ano'] = ano.trim();
-        l['categoria'] = categoria;
+        l['nacionalidade'] = nacionalidade.trim();
+        l['categorias'] = List<String>.from(categorias);
+        l['localizacao'] = localizacao.trim();
+        l['capaPath'] = capaPath;
         l['sinopse'] = sinopse.trim();
         break;
       }
@@ -537,6 +569,7 @@ class ApiService {
           'id': DateTime.now().millisecondsSinceEpoch,
           'tombo': tomboLimpo,
           'status': 'Disponivel',
+          'motivo': null,
         });
         break;
       }
@@ -548,8 +581,14 @@ class ApiService {
     required int livroId,
     required int exemplarId,
     required String novoStatus,
+    String? motivo,
   }) async {
     await Future.delayed(const Duration(milliseconds: 200));
+    final precisaMotivo = novoStatus == 'Danificado' || novoStatus == 'Perdido';
+    if (precisaMotivo && (motivo == null || motivo.trim().isEmpty)) {
+      throw Exception('É obrigatório informar o motivo para marcar como $novoStatus.');
+    }
+
     for (final l in _livrosSimulados) {
       if (l['id'] == livroId) {
         for (final ex in (l['exemplares'] as List)) {
@@ -558,6 +597,7 @@ class ApiService {
               throw Exception('Não é possível alterar manualmente um exemplar que está emprestado.');
             }
             ex['status'] = novoStatus;
+            ex['motivo'] = precisaMotivo ? motivo!.trim() : null;
             break;
           }
         }

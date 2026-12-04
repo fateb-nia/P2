@@ -76,13 +76,17 @@ class _CadastrosAuxiliaresScreenState extends State<CadastrosAuxiliaresScreen>
     final termo = _busca.trim().toLowerCase();
     if (termo.isEmpty) return base;
     return base
-        .where((i) => (i['nome'] ?? '').toString().toLowerCase().contains(termo))
+        .where((i) =>
+            (i['nome'] ?? '').toString().toLowerCase().contains(termo) ||
+            (i['nacionalidade'] ?? '').toString().toLowerCase().contains(termo))
         .toList();
   }
 
   void _abrirDialogSalvar({Map? itemEdicao}) {
-    final ctrl = TextEditingController(text: itemEdicao?['nome'] ?? '');
+    final nomeCtrl = TextEditingController(text: itemEdicao?['nome'] ?? '');
+    final nacionalidadeCtrl = TextEditingController(text: itemEdicao?['nacionalidade'] ?? '');
     final formKey = GlobalKey<FormState>();
+    final isAutor = _tipoAtual == 'autor';
     bool salvando = false;
 
     showDialog(
@@ -96,15 +100,32 @@ class _CadastrosAuxiliaresScreenState extends State<CadastrosAuxiliaresScreen>
                   : 'Editar $_tituloTipoAtual'),
               content: Form(
                 key: formKey,
-                child: TextFormField(
-                  controller: ctrl,
-                  textCapitalization: TextCapitalization.words,
-                  decoration: InputDecoration(
-                    labelText: 'Nome ($_tituloTipoAtual) *',
-                    prefixIcon: const Icon(Icons.edit_note),
-                  ),
-                  validator: (v) =>
-                      (v == null || v.trim().isEmpty) ? 'Campo obrigatório' : null,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextFormField(
+                      controller: nomeCtrl,
+                      textCapitalization: TextCapitalization.words,
+                      decoration: InputDecoration(
+                        labelText: 'Nome ($_tituloTipoAtual) *',
+                        prefixIcon: const Icon(Icons.edit_note),
+                      ),
+                      validator: (v) =>
+                          (v == null || v.trim().isEmpty) ? 'Campo obrigatório' : null,
+                    ),
+                    if (isAutor) ...[
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: nacionalidadeCtrl,
+                        textCapitalization: TextCapitalization.words,
+                        decoration: const InputDecoration(
+                          labelText: 'Nacionalidade / País',
+                          hintText: 'Ex: Brasil, Estados Unidos',
+                          prefixIcon: Icon(Icons.public),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
               actions: [
@@ -122,7 +143,8 @@ class _CadastrosAuxiliaresScreenState extends State<CadastrosAuxiliaresScreen>
                             await ApiService.salvarAuxiliar(
                               empresa: widget.empresa,
                               tipo: _tipoAtual,
-                              nome: ctrl.text,
+                              nome: nomeCtrl.text,
+                              nacionalidade: isAutor ? nacionalidadeCtrl.text : null,
                               idEdicao: itemEdicao?['id'],
                             );
                             if (ctx.mounted) Navigator.pop(ctx);
@@ -205,6 +227,7 @@ class _CadastrosAuxiliaresScreenState extends State<CadastrosAuxiliaresScreen>
                         itemCount: lista.length,
                         itemBuilder: (context, index) {
                           final item = lista[index] as Map;
+                          final nac = (item['nacionalidade'] ?? '').toString();
                           return Card(
                             margin: const EdgeInsets.only(bottom: 8),
                             child: ListTile(
@@ -212,6 +235,7 @@ class _CadastrosAuxiliaresScreenState extends State<CadastrosAuxiliaresScreen>
                                 item['nome'] ?? '',
                                 style: const TextStyle(fontWeight: FontWeight.w600),
                               ),
+                              subtitle: nac.isNotEmpty ? Text('País: $nac') : null,
                               trailing: IconButton(
                                 icon: const Icon(Icons.edit_outlined, color: AppTheme.primaryColor),
                                 onPressed: () => _abrirDialogSalvar(itemEdicao: item),

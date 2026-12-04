@@ -75,4 +75,46 @@ class Validators {
     }
     return null;
   }
+
+  /// Validação matemática de ISBN-10 e ISBN-13
+  static String? validarIsbn(String? valor) {
+    if (valor == null || valor.trim().isEmpty) return null; // Opcional
+    final limpo = valor.replaceAll(RegExp(r'[^0-9Xx]'), '').toUpperCase();
+
+    if (limpo.length == 13) {
+      if (!limpo.startsWith('978') && !limpo.startsWith('979')) {
+        return 'ISBN-13 deve iniciar com 978 ou 979';
+      }
+      int soma = 0;
+      for (int i = 0; i < 12; i++) {
+        final digito = int.tryParse(limpo[i]);
+        if (digito == null) return 'ISBN inválido';
+        soma += digito * (i % 2 == 0 ? 1 : 3);
+      }
+      final resto = soma % 10;
+      final verificador = resto == 0 ? 0 : 10 - resto;
+      if (verificador.toString() != limpo[12]) {
+        return 'Dígito verificador do ISBN-13 inválido';
+      }
+      return null;
+    }
+
+    if (limpo.length == 10) {
+      int soma = 0;
+      for (int i = 0; i < 9; i++) {
+        final digito = int.tryParse(limpo[i]);
+        if (digito == null) return 'ISBN-10 inválido';
+        soma += digito * (10 - i);
+      }
+      final ultimo = limpo[9] == 'X' ? 10 : int.tryParse(limpo[9]);
+      if (ultimo == null) return 'ISBN-10 inválido';
+      soma += ultimo;
+      if (soma % 11 != 0) {
+        return 'Dígito verificador do ISBN-10 inválido';
+      }
+      return null;
+    }
+
+    return 'ISBN deve ter 10 ou 13 dígitos';
+  }
 }
