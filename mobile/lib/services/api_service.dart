@@ -4,7 +4,7 @@ import '../core/constants/api_constants.dart';
 
 class ApiService {
   // ===========================================================================
-  // DADOS SIMULADOS EM MEMÓRIA (EV1, EV2 e EV3)
+  // DADOS SIMULADOS EM MEMÓRIA (EV1, EV2, EV3 e EV4)
   // ===========================================================================
 
   static final List _usuariosSimulados = [
@@ -150,6 +150,75 @@ class ApiService {
       ],
     },
   ];
+
+  // ===========================================================================
+  // EV4: EMPRÉSTIMOS E CIRCULAÇÃO SIMULADOS EM MEMÓRIA
+  // ===========================================================================
+
+  static final List _emprestimosSimulados = [
+    {
+      'id': 1,
+      'empresa': 'Instituição FATEB / NIA',
+      'usuarioId': 4,
+      'usuarioNome': 'Carlos Aluno',
+      'usuarioRa': '2026100',
+      'livroId': 1,
+      'livroTitulo': 'Código Limpo: Habilidades Práticas do Agile Software',
+      'exemplarId': 103,
+      'tombo': 'PAT-003',
+      'status': 'Ativo',
+      'dataSolicitacao': DateTime.now().subtract(const Duration(days: 3)).toIso8601String(),
+      'dataEmprestimo': DateTime.now().subtract(const Duration(days: 3)).toIso8601String(),
+      'dataPrevistaDevolucao': DateTime.now().add(const Duration(days: 4)).toIso8601String(),
+      'dataDevolucao': null,
+      'operadorAprovacao': 'João Bibliotecário',
+      'observacao': null,
+    },
+    {
+      'id': 2,
+      'empresa': 'Instituição FATEB / NIA',
+      'usuarioId': 4,
+      'usuarioNome': 'Carlos Aluno',
+      'usuarioRa': '2026100',
+      'livroId': 3,
+      'livroTitulo': 'Administração: Teoria, Processo e Prática',
+      'exemplarId': 301,
+      'tombo': 'PAT-006',
+      'status': 'Ativo',
+      'dataSolicitacao': DateTime.now().subtract(const Duration(days: 10)).toIso8601String(),
+      'dataEmprestimo': DateTime.now().subtract(const Duration(days: 10)).toIso8601String(),
+      'dataPrevistaDevolucao': DateTime.now().subtract(const Duration(days: 3)).toIso8601String(),
+      'dataDevolucao': null,
+      'operadorAprovacao': 'João Bibliotecário',
+      'observacao': null,
+    },
+    {
+      'id': 3,
+      'empresa': 'Instituição FATEB / NIA',
+      'usuarioId': 4,
+      'usuarioNome': 'Carlos Aluno',
+      'usuarioRa': '2026100',
+      'livroId': 4,
+      'livroTitulo': 'Dom Casmurro',
+      'exemplarId': null,
+      'tombo': null,
+      'status': 'Pendente',
+      'dataSolicitacao': DateTime.now().subtract(const Duration(hours: 2)).toIso8601String(),
+      'dataEmprestimo': null,
+      'dataPrevistaDevolucao': null,
+      'dataDevolucao': null,
+      'operadorAprovacao': null,
+      'observacao': 'Solicitado pelo aplicativo',
+    },
+  ];
+
+  static Map? _buscarPrimeiro(List lista, bool Function(Map) teste) {
+    for (final item in lista) {
+      final mapa = item as Map;
+      if (teste(mapa)) return mapa;
+    }
+    return null;
+  }
 
   // ===========================================================================
   // EV1: CONEXÃO, LOGIN E AUTOCADASTRO DE EMPRESA
@@ -409,7 +478,7 @@ class ApiService {
         }
       }
     } else {
-      final novoItem = <String, dynamic>{
+      final novoItem = {
         'id': DateTime.now().millisecondsSinceEpoch,
         'empresa': empresa,
         'nome': nomeLimpo,
@@ -608,6 +677,255 @@ class ApiService {
   }
 
   // ===========================================================================
+  // EV4: CIRCULAÇÃO (EMPRÉSTIMOS, APROVAÇÃO E DEVOLUÇÕES)
+  // ===========================================================================
+
+  static Future<dynamic> listarEmprestimos({
+    required String empresa,
+    String? usuarioNomeFiltro,
+  }) async {
+    await Future.delayed(const Duration(milliseconds: 200));
+    return _emprestimosSimulados.where((emp) {
+      final mesmaEmpresa = emp['empresa'] == empresa;
+      if (!mesmaEmpresa) return false;
+      if (usuarioNomeFiltro != null && usuarioNomeFiltro.isNotEmpty) {
+        return emp['usuarioNome'] == usuarioNomeFiltro;
+      }
+      return true;
+    }).toList();
+  }
+
+  static Future<dynamic> solicitarEmprestimo({
+    required String empresa,
+    required Map usuario,
+    required int livroId,
+    String? observacao,
+  }) async {
+    await Future.delayed(const Duration(milliseconds: 200));
+
+    final livro = _buscarPrimeiro(
+      _livrosSimulados,
+      (l) => l['id'] == livroId && l['empresa'] == empresa,
+    );
+    if (livro == null) {
+      throw Exception('Livro não encontrado.');
+    }
+
+    final List exemplares = (livro['exemplares'] as List?) ?? [];
+    final temDisponivel = exemplares.any((e) => e['status'] == 'Disponivel');
+    if (!temDisponivel) {
+      throw Exception('Não há exemplares disponíveis de "${livro['titulo']}" no momento.');
+    }
+
+    final nomeUsuario = (usuario['nome'] ?? '').toString();
+    final jaPossuiAtivoOuPendente = _emprestimosSimulados.any(
+      (emp) =>
+          emp['empresa'] == empresa &&
+          emp['usuarioNome'] == nomeUsuario &&
+          emp['livroId'] == livroId &&
+          (emp['status'] == 'Pendente' || emp['status'] == 'Ativo'),
+    );
+    if (jaPossuiAtivoOuPendente) {
+      throw Exception(
+          'Você já possui uma solicitação pendente ou empréstimo ativo de "${livro['titulo']}".');
+    }
+
+    final regUsuario = _buscarPrimeiro(
+          _usuariosSimulados,
+          (u) => u['nome'] == nomeUsuario && u['empresa'] == empresa,
+        ) ??
+        {'id': usuario['id'] ?? 0, 'ra': ''};
+
+    final novoPedido = {
+      'id': DateTime.now().millisecondsSinceEpoch + livroId,
+      'empresa': empresa,
+      'usuarioId': regUsuario['id'],
+      'usuarioNome': nomeUsuario,
+      'usuarioRa': regUsuario['ra'] ?? '',
+      'livroId': livro['id'],
+      'livroTitulo': livro['titulo'],
+      'exemplarId': null,
+      'tombo': null,
+      'status': 'Pendente',
+      'dataSolicitacao': DateTime.now().toIso8601String(),
+      'dataEmprestimo': null,
+      'dataPrevistaDevolucao': null,
+      'dataDevolucao': null,
+      'operadorAprovacao': null,
+      'observacao': (observacao != null && observacao.trim().isNotEmpty)
+          ? observacao.trim()
+          : 'Solicitado pelo aplicativo',
+    };
+
+    _emprestimosSimulados.insert(0, novoPedido);
+    return {'sucesso': true, 'emprestimo': novoPedido};
+  }
+
+  static Future<dynamic> aprovarSolicitacaoEmprestimo({
+    required int emprestimoId,
+    required String operadorNome,
+    int diasPrazo = 7,
+  }) async {
+    await Future.delayed(const Duration(milliseconds: 250));
+
+    final emp = _buscarPrimeiro(
+      _emprestimosSimulados,
+      (e) => e['id'] == emprestimoId,
+    );
+    if (emp == null || emp['status'] != 'Pendente') {
+      throw Exception('Solicitação não encontrada ou já processada.');
+    }
+
+    final livro = _buscarPrimeiro(
+      _livrosSimulados,
+      (l) => l['id'] == emp['livroId'],
+    );
+    if (livro == null) {
+      throw Exception('Obra não encontrada no acervo.');
+    }
+
+    final List exemplares = (livro['exemplares'] as List?) ?? [];
+    Map? exemplarLivre;
+    for (final ex in exemplares) {
+      if (ex['status'] == 'Disponivel') {
+        exemplarLivre = ex as Map;
+        break;
+      }
+    }
+
+    if (exemplarLivre == null) {
+      throw Exception('Nenhum exemplar disponível no momento para aprovar este pedido.');
+    }
+
+    exemplarLivre['status'] = 'Emprestado';
+    emp['exemplarId'] = exemplarLivre['id'];
+    emp['tombo'] = exemplarLivre['tombo'];
+    emp['status'] = 'Ativo';
+    emp['dataEmprestimo'] = DateTime.now().toIso8601String();
+    emp['dataPrevistaDevolucao'] =
+        DateTime.now().add(Duration(days: diasPrazo)).toIso8601String();
+    emp['operadorAprovacao'] = operadorNome;
+
+    return {'sucesso': true};
+  }
+
+  static Future<dynamic> recusarSolicitacaoEmprestimo({
+    required int emprestimoId,
+    required String operadorNome,
+    required String motivo,
+  }) async {
+    await Future.delayed(const Duration(milliseconds: 200));
+    if (motivo.trim().isEmpty) {
+      throw Exception('Informe o motivo da recusa.');
+    }
+
+    final emp = _buscarPrimeiro(
+      _emprestimosSimulados,
+      (e) => e['id'] == emprestimoId,
+    );
+    if (emp == null || emp['status'] != 'Pendente') {
+      throw Exception('Solicitação não encontrada ou já processada.');
+    }
+
+    emp['status'] = 'Recusado';
+    emp['operadorAprovacao'] = operadorNome;
+    emp['observacao'] = 'Recusado: ${motivo.trim()}';
+    return {'sucesso': true};
+  }
+
+  static Future<dynamic> registrarEmprestimoBalcao({
+    required String empresa,
+    required Map leitor,
+    required int livroId,
+    required int exemplarId,
+    required String operadorNome,
+    int diasPrazo = 7,
+  }) async {
+    await Future.delayed(const Duration(milliseconds: 200));
+
+    final livro = _buscarPrimeiro(
+      _livrosSimulados,
+      (l) => l['id'] == livroId && l['empresa'] == empresa,
+    );
+    if (livro == null) {
+      throw Exception('Obra não encontrada.');
+    }
+
+    final List exemplares = (livro['exemplares'] as List?) ?? [];
+    Map? exemplar;
+    for (final ex in exemplares) {
+      if (ex['id'] == exemplarId) {
+        exemplar = ex as Map;
+        break;
+      }
+    }
+
+    if (exemplar == null || exemplar['status'] != 'Disponivel') {
+      throw Exception('O exemplar selecionado não está mais disponível.');
+    }
+
+    exemplar['status'] = 'Emprestado';
+
+    final agora = DateTime.now();
+    final novoEmprestimo = {
+      'id': agora.millisecondsSinceEpoch + exemplarId,
+      'empresa': empresa,
+      'usuarioId': leitor['id'],
+      'usuarioNome': leitor['nome'],
+      'usuarioRa': leitor['ra'] ?? '',
+      'livroId': livro['id'],
+      'livroTitulo': livro['titulo'],
+      'exemplarId': exemplar['id'],
+      'tombo': exemplar['tombo'],
+      'status': 'Ativo',
+      'dataSolicitacao': agora.toIso8601String(),
+      'dataEmprestimo': agora.toIso8601String(),
+      'dataPrevistaDevolucao': agora.add(Duration(days: diasPrazo)).toIso8601String(),
+      'dataDevolucao': null,
+      'operadorAprovacao': operadorNome,
+      'observacao': 'Retirada registrada pela equipe',
+    };
+
+    _emprestimosSimulados.insert(0, novoEmprestimo);
+    return {'sucesso': true, 'emprestimo': novoEmprestimo};
+  }
+
+  static Future<dynamic> registrarDevolucao({
+    required int emprestimoId,
+    String? observacaoDevolucao,
+  }) async {
+    await Future.delayed(const Duration(milliseconds: 250));
+
+    final emp = _buscarPrimeiro(
+      _emprestimosSimulados,
+      (e) => e['id'] == emprestimoId,
+    );
+    if (emp == null || emp['status'] != 'Ativo') {
+      throw Exception('Empréstimo ativo não encontrado.');
+    }
+
+    for (final l in _livrosSimulados) {
+      if (l['id'] == emp['livroId']) {
+        for (final ex in (l['exemplares'] as List)) {
+          if (ex['id'] == emp['exemplarId']) {
+            ex['status'] = 'Disponivel';
+            break;
+          }
+        }
+        break;
+      }
+    }
+
+    emp['status'] = 'Devolvido';
+    emp['dataDevolucao'] = DateTime.now().toIso8601String();
+    if (observacaoDevolucao != null && observacaoDevolucao.trim().isNotEmpty) {
+      emp['observacao'] = observacaoDevolucao.trim();
+    }
+
+    return {'sucesso': true};
+  }
+
+  // ===========================================================================
   // AUXILIARES PRIVADOS DE SIMULAÇÃO
   // ===========================================================================
 
@@ -652,6 +970,7 @@ class ApiService {
         return {
           'sucesso': true,
           'usuario': {
+            'id': u['id'],
             'nome': u['nome'],
             'identificador': identificador,
             'perfil': u['perfil'],

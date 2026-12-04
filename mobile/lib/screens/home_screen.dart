@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../core/theme/app_theme.dart';
 import 'acervo_screen.dart';
 import 'cadastros_auxiliares_screen.dart';
+import 'circulacao_screen.dart';
 import 'login_screen.dart';
 import 'usuarios_screen.dart';
 
@@ -96,7 +97,7 @@ class HomeScreen extends StatelessWidget {
               ),
             ),
 
-            // SEÇÃO 1: CATÁLOGO E ACERVO (Todos os perfis)
+            // SEÇÃO 1: CATÁLOGO E ACERVO
             _tituloSecao('CATÁLOGO / ACERVO'),
             _cardModulo(
               icone: Icons.menu_book,
@@ -107,15 +108,34 @@ class HomeScreen extends StatelessWidget {
                   context,
                   MaterialPageRoute(
                     builder: (_) => AcervoScreen(
-                      empresa: empresa,
-                      perfilLogado: perfil,
+                      usuarioLogado: usuario,
                     ),
                   ),
                 );
               },
             ),
 
-            // SEÇÃO 2: CADASTROS (Apenas Admin e Gestor)
+            // SEÇÃO 2: CIRCULAÇÃO
+            _tituloSecao('CIRCULAÇÃO'),
+            _cardModulo(
+              icone: Icons.swap_horiz,
+              titulo: perfil == 'Usuario'
+                  ? 'Meus Empréstimos e Solicitações'
+                  : 'Empréstimos e Devoluções',
+              subtitulo: perfil == 'Usuario'
+                  ? 'Solicitar obras, acompanhar prazos e histórico'
+                  : 'Aprovar pedidos, registrar empréstimos e devoluções',
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => CirculacaoScreen(usuarioLogado: usuario),
+                  ),
+                );
+              },
+            ),
+
+            // SEÇÃO 3: CADASTROS
             if (isAdminOuGestor) ...[
               _tituloSecao('CADASTROS'),
               _cardModulo(
@@ -150,25 +170,6 @@ class HomeScreen extends StatelessWidget {
                 },
               ),
             ],
-
-            // SEÇÃO 3: CIRCULAÇÃO / BALCÃO (Próxima entrega EV4)
-            _tituloSecao('CIRCULAÇÃO (EM BREVE - EV4)'),
-            _cardModulo(
-              icone: Icons.swap_horiz,
-              titulo: perfil == 'Usuario'
-                  ? 'Meus Empréstimos e Devoluções'
-                  : 'Balcão: Empréstimos e Conferência',
-              subtitulo: perfil == 'Usuario'
-                  ? 'Solicitar empréstimo e devolver livros'
-                  : 'Registrar empréstimos e validar devoluções',
-              onTap: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Módulo de Empréstimos e Devoluções será construído na EV4.'),
-                  ),
-                );
-              },
-            ),
           ],
         ),
       ),

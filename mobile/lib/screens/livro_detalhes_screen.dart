@@ -9,12 +9,14 @@ class LivroDetalhesScreen extends StatefulWidget {
   final Map livro;
   final String empresa;
   final String perfilLogado;
+  final bool abrirEdicaoInicial;
 
   const LivroDetalhesScreen({
     super.key,
     required this.livro,
     required this.empresa,
     required this.perfilLogado,
+    this.abrirEdicaoInicial = false,
   });
 
   @override
@@ -22,14 +24,12 @@ class LivroDetalhesScreen extends StatefulWidget {
 }
 
 class _LivroDetalhesScreenState extends State<LivroDetalhesScreen> {
-  late Map _livro;
-  List<String> _categoriasCadastradas = [];
-  List<String> _autoresCadastrados = [];
-  List<String> _editorasCadastradas = [];
+  late Map _livroAtual;
 
-  final List _statusEditaveis = ['Disponivel', 'Manutencao', 'Danificado', 'Perdido'];
+  bool get _podeEditarObra =>
+      widget.perfilLogado == 'Admin' || widget.perfilLogado == 'Gestor';
 
-  bool get _podeGerenciarAcervo =>
+  bool get _podeGerenciarExemplares =>
       widget.perfilLogado == 'Admin' ||
       widget.perfilLogado == 'Gestor' ||
       widget.perfilLogado == 'Operador';
@@ -37,43 +37,31 @@ class _LivroDetalhesScreenState extends State<LivroDetalhesScreen> {
   @override
   void initState() {
     super.initState();
-    _livro = Map.from(widget.livro);
-    _carregarAuxiliares();
-  }
+    _livroAtual = Map.from(widget.livro);
 
-  Future<void> _carregarAuxiliares() async {
-    final cats = await ApiService.listarAuxiliar(empresa: widget.empresa, tipo: 'categoria');
-    final auts = await ApiService.listarAuxiliar(empresa: widget.empresa, tipo: 'autor');
-    final eds = await ApiService.listarAuxiliar(empresa: widget.empresa, tipo: 'editora');
-    if (mounted) {
-      setState(() {
-        _categoriasCadastradas =
-            cats is List ? cats.map((e) => e['nome'].toString()).toList() : [];
-        _autoresCadastrados =
-            auts is List ? auts.map((e) => e['nome'].toString()).toList() : [];
-        _editorasCadastradas =
-            eds is List ? eds.map((e) => e['nome'].toString()).toList() : [];
+    if (widget.abrirEdicaoInicial && _podeEditarObra) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _abrirModalEditarObra();
       });
     }
   }
 
   Future<void> _recarregarLivro() async {
-    final lista = await ApiService.listarLivros(empresa: widget.empresa);
-    if (lista is List && mounted) {
-      final atualizado = lista.firstWhere(
-        (l) => l['id'] == _livro['id'],
-        orElse: () => _livro,
-      );
-      setState(() {
-        _livro = Map.from(atualizado);
-      });
+    final livros = await ApiService.listarLivros(empresa: widget.empresa);
+    if (livros is List && mounted) {
+      for (final l in livros) {
+        if (l['id'] == _livroAtual['id']) {
+          setState(() => _livroAtual = Map.from(l));
+          break;
+        }
+      }
     }
   }
 
-  Widget _capaGrande(String? capaPath, {double largura = 72, double altura = 100}) {
+  Widget _capaWidget(String? capaPath, {double largura = 90, double altura = 126}) {
     if (capaPath != null && capaPath.isNotEmpty && File(capaPath).existsSync()) {
       return ClipRRect(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(10),
         child: Image.file(
           File(capaPath),
           width: largura,
@@ -87,122 +75,50 @@ class _LivroDetalhesScreenState extends State<LivroDetalhesScreen> {
       height: altura,
       decoration: BoxDecoration(
         color: AppTheme.primaryColor.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(10),
       ),
-      child: const Icon(Icons.menu_book, size: 36, color: AppTheme.primaryColor),
+      child: const Icon(Icons.menu_book, size: 42, color: AppTheme.primaryColor),
     );
   }
 
-  Widget _linhaInfoNegrito(String titulo, String valor) {
-    return RichText(
-      text: TextSpan(
-        style: TextStyle(fontSize: 14, color: Colors.grey.shade900),
-        children: [
-          TextSpan(
-            text: '$titulo ',
-            style: const TextStyle(fontWeight: FontWeight.bold),
-          ),
-          TextSpan(text: valor),
-        ],
-      ),
-    );
-  }
+  // ===========================================================================
+  // MODAL EDITAR DADOS DA OBRA
+  // ===========================================================================
 
-  void _abrirDialogNovoExemplar() {
-    final tomboCtrl = TextEditingController();
+  Future<void> _abrirModalEditarObra() async {
+    final cats = await ApiService.listarAuxiliar(empresa: widget.empresa, tipo: 'categoria');
+    final auts = await ApiService.listarAuxiliar(empresa: widget.empresa, tipo: 'autor');
+    final eds = await ApiService.listarAuxiliar(empresa: widget.empresa, tipo: 'editora');
+    if (!mounted) return;
+
+    final List<String> categoriasCadastradas =
+        cats is List ? cats.map((e) => e['nome'].toString()).toList() : [];
+    final List autoresCadastrados = auts is List ? List.from(auts) : [];
+    final List<String> editorasCadastradas =
+        eds is List ? eds.map((e) => e['nome'].toString()).toList() : [];
+    final nomesAutores = autoresCadastrados.map((a) => a['nome'].toString()).toList();
+
     final formKey = GlobalKey<FormState>();
-    bool salvando = false;
-
-    showDialog(
-      context: context,
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (ctx, setDialogState) {
-            return AlertDialog(
-              title: const Text('Adicionar Exemplar Físico'),
-              content: Form(
-                key: formKey,
-                child: TextFormField(
-                  controller: tomboCtrl,
-                  textCapitalization: TextCapitalization.characters,
-                  decoration: const InputDecoration(
-                    labelText: 'Código de Patrimônio / Tombo *',
-                    hintText: 'Ex: PAT-009',
-                    prefixIcon: Icon(Icons.qr_code),
-                  ),
-                  validator: (v) =>
-                      (v == null || v.trim().isEmpty) ? 'Informe o código do tombo' : null,
-                ),
-              ),
-              actions: [
-                TextButton(
-                  style: TextButton.styleFrom(foregroundColor: Colors.red),
-                  onPressed: salvando ? null : () => Navigator.pop(ctx),
-                  child: const Text('CANCELAR'),
-                ),
-                ElevatedButton(
-                  onPressed: salvando
-                      ? null
-                      : () async {
-                          if (!formKey.currentState!.validate()) return;
-                          setDialogState(() => salvando = true);
-                          try {
-                            await ApiService.adicionarExemplar(
-                              livroId: _livro['id'],
-                              empresa: widget.empresa,
-                              tombo: tomboCtrl.text,
-                            );
-                            if (ctx.mounted) Navigator.pop(ctx);
-                            await _recarregarLivro();
-                            if (mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Exemplar adicionado ao acervo!'),
-                                  backgroundColor: Colors.green,
-                                ),
-                              );
-                            }
-                          } catch (e) {
-                            setDialogState(() => salvando = false);
-                            if (mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(e.toString().replaceAll('Exception: ', '')),
-                                  backgroundColor: Colors.red,
-                                ),
-                              );
-                            }
-                          }
-                        },
-                  child: const Text('SALVAR'),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    );
-  }
-
-  void _abrirModalEditarLivro() {
-    final formKey = GlobalKey<FormState>();
-    final tituloCtrl = TextEditingController(text: _livro['titulo'] ?? '');
-    final isbnCtrl = TextEditingController(text: _livro['isbn'] ?? '');
-    final anoCtrl = TextEditingController(text: _livro['ano'] ?? '');
-    final nacionalidadeCtrl = TextEditingController(text: _livro['nacionalidade'] ?? '');
-    final localizacaoCtrl = TextEditingController(text: _livro['localizacao'] ?? '');
-    final sinopseCtrl = TextEditingController(text: _livro['sinopse'] ?? '');
+    final tituloCtrl = TextEditingController(text: (_livroAtual['titulo'] ?? '').toString());
+    final isbnCtrl = TextEditingController(text: (_livroAtual['isbn'] ?? '').toString());
+    final anoCtrl = TextEditingController(text: (_livroAtual['ano'] ?? '').toString());
+    final nacionalidadeCtrl =
+        TextEditingController(text: (_livroAtual['nacionalidade'] ?? '').toString());
+    final localizacaoCtrl =
+        TextEditingController(text: (_livroAtual['localizacao'] ?? '').toString());
+    final sinopseCtrl = TextEditingController(text: (_livroAtual['sinopse'] ?? '').toString());
 
     TextEditingController? autorInputCtrl;
     TextEditingController? categoriaInputCtrl;
 
     final List<String> autoresSelecionados =
-        List<String>.from((_livro['autores'] as List?) ?? []);
+        ((_livroAtual['autores'] as List?) ?? []).map((e) => e.toString()).toList();
     final List<String> categoriasSelecionadas =
-        List<String>.from((_livro['categorias'] as List?) ?? []);
-    String editoraSelecionada = (_livro['editora'] ?? '').toString();
-    String? capaSelecionadaPath = _livro['capaPath']?.toString();
+        ((_livroAtual['categorias'] as List?) ?? []).map((e) => e.toString()).toList();
+    String editoraSelecionada = (_livroAtual['editora'] ?? '').toString();
+    String? capaSelecionadaPath = _livroAtual['capaPath']?.toString();
     bool salvando = false;
+    String? mensagemErroModal;
 
     showModalBottomSheet(
       context: context,
@@ -237,24 +153,39 @@ class _LivroDetalhesScreenState extends State<LivroDetalhesScreen> {
                       ),
                       const SizedBox(height: 16),
 
+                      // CAPA
                       Row(
                         children: [
-                          _capaGrande(capaSelecionadaPath, largura: 60, altura: 84),
+                          _capaWidget(capaSelecionadaPath, largura: 64, altura: 88),
                           const SizedBox(width: 14),
                           Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: () async {
-                                final picker = ImagePicker();
-                                final arquivo = await picker.pickImage(
-                                  source: ImageSource.gallery,
-                                  imageQuality: 80,
-                                );
-                                if (arquivo != null) {
-                                  setModalState(() => capaSelecionadaPath = arquivo.path);
-                                }
-                              },
-                              icon: const Icon(Icons.photo_library_outlined),
-                              label: const Text('Alterar Foto da Capa'),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                OutlinedButton.icon(
+                                  onPressed: () async {
+                                    final picker = ImagePicker();
+                                    final arquivo = await picker.pickImage(
+                                      source: ImageSource.gallery,
+                                      imageQuality: 80,
+                                    );
+                                    if (arquivo != null) {
+                                      setModalState(() => capaSelecionadaPath = arquivo.path);
+                                    }
+                                  },
+                                  icon: const Icon(Icons.photo_library_outlined),
+                                  label: Text(capaSelecionadaPath == null
+                                      ? 'Adicionar Foto da Capa'
+                                      : 'Trocar Foto da Capa'),
+                                ),
+                                if (capaSelecionadaPath != null)
+                                  TextButton(
+                                    onPressed: () =>
+                                        setModalState(() => capaSelecionadaPath = null),
+                                    child: const Text('Remover foto',
+                                        style: TextStyle(color: Colors.red, fontSize: 12)),
+                                  ),
+                              ],
                             ),
                           ),
                         ],
@@ -268,15 +199,15 @@ class _LivroDetalhesScreenState extends State<LivroDetalhesScreen> {
                           prefixIcon: Icon(Icons.book_outlined),
                         ),
                         validator: (v) =>
-                            (v == null || v.trim().isEmpty) ? 'Informe o título' : null,
+                            (v == null || v.trim().isEmpty) ? 'Informe o título da obra' : null,
                       ),
                       const SizedBox(height: 12),
 
-                      // AUTORES (limpa campo após adicionar)
+                      // AUTORES
                       Autocomplete<String>(
                         optionsBuilder: (val) {
                           final t = val.text.trim().toLowerCase();
-                          return _autoresCadastrados.where((n) =>
+                          return nomesAutores.where((n) =>
                               !autoresSelecionados.contains(n) &&
                               (t.isEmpty || n.toLowerCase().contains(t)));
                         },
@@ -286,6 +217,7 @@ class _LivroDetalhesScreenState extends State<LivroDetalhesScreen> {
                               autoresSelecionados.add(autor);
                             }
                             autorInputCtrl?.clear();
+                            mensagemErroModal = null;
                           });
                         },
                         fieldViewBuilder: (context, controller, focusNode, _) {
@@ -297,6 +229,9 @@ class _LivroDetalhesScreenState extends State<LivroDetalhesScreen> {
                               labelText: 'Adicionar Autor(es) *',
                               prefixIcon: Icon(Icons.person_add_alt_1_outlined),
                             ),
+                            validator: (_) => autoresSelecionados.isEmpty
+                                ? 'Selecione pelo menos um autor'
+                                : null,
                           );
                         },
                       ),
@@ -304,6 +239,7 @@ class _LivroDetalhesScreenState extends State<LivroDetalhesScreen> {
                         const SizedBox(height: 6),
                         Wrap(
                           spacing: 6,
+                          runSpacing: 4,
                           children: autoresSelecionados.map((a) {
                             return Chip(
                               label: Text(a, style: const TextStyle(fontSize: 12)),
@@ -315,11 +251,11 @@ class _LivroDetalhesScreenState extends State<LivroDetalhesScreen> {
                       ],
                       const SizedBox(height: 12),
 
-                      // CATEGORIAS (limpa campo após adicionar)
+                      // CATEGORIAS
                       Autocomplete<String>(
                         optionsBuilder: (val) {
                           final t = val.text.trim().toLowerCase();
-                          return _categoriasCadastradas.where((c) =>
+                          return categoriasCadastradas.where((c) =>
                               !categoriasSelecionadas.contains(c) &&
                               (t.isEmpty || c.toLowerCase().contains(t)));
                         },
@@ -329,6 +265,7 @@ class _LivroDetalhesScreenState extends State<LivroDetalhesScreen> {
                               categoriasSelecionadas.add(cat);
                             }
                             categoriaInputCtrl?.clear();
+                            mensagemErroModal = null;
                           });
                         },
                         fieldViewBuilder: (context, controller, focusNode, _) {
@@ -340,6 +277,9 @@ class _LivroDetalhesScreenState extends State<LivroDetalhesScreen> {
                               labelText: 'Adicionar Categoria(s) *',
                               prefixIcon: Icon(Icons.category_outlined),
                             ),
+                            validator: (_) => categoriasSelecionadas.isEmpty
+                                ? 'Selecione pelo menos uma categoria'
+                                : null,
                           );
                         },
                       ),
@@ -347,6 +287,7 @@ class _LivroDetalhesScreenState extends State<LivroDetalhesScreen> {
                         const SizedBox(height: 6),
                         Wrap(
                           spacing: 6,
+                          runSpacing: 4,
                           children: categoriasSelecionadas.asMap().entries.map((entry) {
                             final isPrincipal = entry.key == 0;
                             final cat = entry.value;
@@ -356,7 +297,8 @@ class _LivroDetalhesScreenState extends State<LivroDetalhesScreen> {
                                 isPrincipal ? '$cat (Principal)' : cat,
                                 style: TextStyle(
                                   fontSize: 12,
-                                  fontWeight: isPrincipal ? FontWeight.bold : FontWeight.normal,
+                                  fontWeight:
+                                      isPrincipal ? FontWeight.bold : FontWeight.normal,
                                 ),
                               ),
                               onDeleted: () =>
@@ -372,19 +314,27 @@ class _LivroDetalhesScreenState extends State<LivroDetalhesScreen> {
                         initialValue: TextEditingValue(text: editoraSelecionada),
                         optionsBuilder: (val) {
                           final t = val.text.trim().toLowerCase();
-                          return _editorasCadastradas
+                          return editorasCadastradas
                               .where((e) => t.isEmpty || e.toLowerCase().contains(t));
                         },
-                        onSelected: (ed) => editoraSelecionada = ed,
+                        onSelected: (ed) => setModalState(() => editoraSelecionada = ed),
                         fieldViewBuilder: (context, controller, focusNode, _) {
                           return TextFormField(
                             controller: controller,
                             focusNode: focusNode,
                             onChanged: (v) => editoraSelecionada = v,
                             decoration: const InputDecoration(
-                              labelText: 'Editora',
+                              labelText: 'Editora *',
                               prefixIcon: Icon(Icons.apartment_outlined),
                             ),
+                            validator: (val) {
+                              final texto = (val ?? '').trim();
+                              if (texto.isEmpty) return 'Selecione uma editora';
+                              if (!editorasCadastradas.contains(texto)) {
+                                return 'Selecione uma editora válida da lista';
+                              }
+                              return null;
+                            },
                           );
                         },
                       ),
@@ -397,7 +347,7 @@ class _LivroDetalhesScreenState extends State<LivroDetalhesScreen> {
                             child: TextFormField(
                               controller: isbnCtrl,
                               decoration: const InputDecoration(
-                                labelText: 'ISBN',
+                                labelText: 'ISBN (opcional)',
                                 prefixIcon: Icon(Icons.qr_code_2),
                               ),
                               validator: Validators.validarIsbn,
@@ -438,9 +388,19 @@ class _LivroDetalhesScreenState extends State<LivroDetalhesScreen> {
                         maxLines: 3,
                         decoration: const InputDecoration(labelText: 'Sinopse / Resumo'),
                       ),
-                      const SizedBox(height: 20),
 
-                      // BOTÕES CANCELAR (VERMELHO À ESQUERDA) E SALVAR (À DIREITA)
+                      if (mensagemErroModal != null) ...[
+                        const SizedBox(height: 12),
+                        Text(
+                          mensagemErroModal!,
+                          style: TextStyle(
+                            color: Colors.red.shade700,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 18),
+
                       Row(
                         children: [
                           Expanded(
@@ -460,20 +420,13 @@ class _LivroDetalhesScreenState extends State<LivroDetalhesScreen> {
                                   ? null
                                   : () async {
                                       if (!formKey.currentState!.validate()) return;
-                                      if (autoresSelecionados.isEmpty ||
-                                          categoriasSelecionadas.isEmpty) {
-                                        ScaffoldMessenger.of(context).showSnackBar(
-                                          const SnackBar(
-                                            content: Text('Informe pelo menos um autor e uma categoria.'),
-                                            backgroundColor: Colors.red,
-                                          ),
-                                        );
-                                        return;
-                                      }
-                                      setModalState(() => salvando = true);
+                                      setModalState(() {
+                                        salvando = true;
+                                        mensagemErroModal = null;
+                                      });
                                       try {
                                         await ApiService.editarLivro(
-                                          id: _livro['id'],
+                                          id: _livroAtual['id'] as int,
                                           empresa: widget.empresa,
                                           titulo: tituloCtrl.text,
                                           autores: autoresSelecionados,
@@ -491,24 +444,29 @@ class _LivroDetalhesScreenState extends State<LivroDetalhesScreen> {
                                         if (mounted) {
                                           ScaffoldMessenger.of(context).showSnackBar(
                                             const SnackBar(
-                                              content: Text('Livro atualizado!'),
+                                              content: Text('Obra atualizada com sucesso!'),
                                               backgroundColor: Colors.green,
                                             ),
                                           );
                                         }
                                       } catch (e) {
-                                        setModalState(() => salvando = false);
-                                        if (mounted) {
-                                          ScaffoldMessenger.of(context).showSnackBar(
-                                            SnackBar(
-                                              content: Text(e.toString().replaceAll('Exception: ', '')),
-                                              backgroundColor: Colors.red,
-                                            ),
-                                          );
-                                        }
+                                        setModalState(() {
+                                          salvando = false;
+                                          mensagemErroModal =
+                                              e.toString().replaceAll('Exception: ', '');
+                                        });
                                       }
                                     },
-                              child: const Text('SALVAR'),
+                              child: salvando
+                                  ? const SizedBox(
+                                      height: 20,
+                                      width: 20,
+                                      child: CircularProgressIndicator(
+                                        color: Colors.white,
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : const Text('SALVAR'),
                             ),
                           ),
                         ],
@@ -524,71 +482,65 @@ class _LivroDetalhesScreenState extends State<LivroDetalhesScreen> {
     );
   }
 
-  Future<void> _selecionarStatusExemplar(int exemplarId, String novoStatus) async {
-    if (novoStatus == 'Danificado' || novoStatus == 'Perdido') {
-      final motivoCtrl = TextEditingController();
-      final formKey = GlobalKey<FormState>();
+  // ===========================================================================
+  // GERENCIAMENTO DE EXEMPLARES (ADICIONAR / ALTERAR STATUS COM MOTIVO)
+  // ===========================================================================
 
-      final motivoConfirmado = await showDialog<String>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text('Registrar Exemplar como $novoStatus'),
-          content: Form(
-            key: formKey,
-            child: TextFormField(
-              controller: motivoCtrl,
-              maxLines: 3,
-              decoration: const InputDecoration(
-                labelText: 'Motivo da ocorrência *',
-                hintText: 'Descreva o dano ou motivo da perda...',
-                prefixIcon: Icon(Icons.report_problem_outlined),
-              ),
-              validator: (v) => (v == null || v.trim().isEmpty)
-                  ? 'O motivo é obrigatório para continuar'
-                  : null,
+  Future<void> _abrirModalAdicionarExemplar() async {
+    final tomboCtrl = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+
+    final tombo = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Adicionar Novo Exemplar'),
+        content: Form(
+          key: formKey,
+          child: TextFormField(
+            controller: tomboCtrl,
+            textCapitalization: TextCapitalization.characters,
+            decoration: const InputDecoration(
+              labelText: 'Código do Tombo / Patrimônio *',
+              hintText: 'Ex: PAT-015',
+              prefixIcon: Icon(Icons.qr_code),
             ),
+            validator: (v) =>
+                (v == null || v.trim().isEmpty) ? 'Informe o código do tombo' : null,
           ),
-          actions: [
-            TextButton(
-              style: TextButton.styleFrom(foregroundColor: Colors.red),
-              onPressed: () => Navigator.pop(ctx, null),
-              child: const Text('CANCELAR'),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                if (!formKey.currentState!.validate()) return;
-                Navigator.pop(ctx, motivoCtrl.text.trim());
-              },
-              child: const Text('CONFIRMAR'),
-            ),
-          ],
         ),
-      );
+        actions: [
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('CANCELAR'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(minimumSize: const Size(110, 42)),
+            onPressed: () {
+              if (!formKey.currentState!.validate()) return;
+              Navigator.pop(ctx, tomboCtrl.text.trim());
+            },
+            child: const Text('ADICIONAR'),
+          ),
+        ],
+      ),
+    );
 
-      if (motivoConfirmado == null || motivoConfirmado.isEmpty) return;
+    if (tombo == null) return;
 
-      await _executarMudancaStatus(exemplarId, novoStatus, motivo: motivoConfirmado);
-    } else {
-      await _executarMudancaStatus(exemplarId, novoStatus);
-    }
-  }
-
-  Future<void> _executarMudancaStatus(
-    int exemplarId,
-    String novoStatus, {
-    String? motivo,
-  }) async {
     try {
-      await ApiService.alterarStatusExemplar(
-        livroId: _livro['id'],
-        exemplarId: exemplarId,
-        novoStatus: novoStatus,
-        motivo: motivo,
+      await ApiService.adicionarExemplar(
+        livroId: _livroAtual['id'] as int,
+        empresa: widget.empresa,
+        tombo: tombo,
       );
       await _recarregarLivro();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Status alterado para $novoStatus.')),
+          const SnackBar(
+            content: Text('Exemplar adicionado com sucesso!'),
+            backgroundColor: Colors.green,
+          ),
         );
       }
     } catch (e) {
@@ -603,43 +555,93 @@ class _LivroDetalhesScreenState extends State<LivroDetalhesScreen> {
     }
   }
 
-  Color _corStatus(String status) {
-    switch (status) {
-      case 'Disponivel':
-        return Colors.green.shade700;
-      case 'Emprestado':
-        return Colors.orange.shade800;
-      case 'Manutencao':
-        return Colors.blue.shade700;
-      case 'Danificado':
-      case 'Perdido':
-        return Colors.red.shade700;
-      default:
-        return Colors.grey;
+  Future<void> _alterarStatusExemplar(Map ex, String novoStatus) async {
+    String? motivo;
+    if (novoStatus == 'Danificado' || novoStatus == 'Perdido') {
+      final motivoCtrl = TextEditingController();
+      final formKey = GlobalKey<FormState>();
+
+      motivo = await showDialog<String>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text('Registrar Exemplar como $novoStatus'),
+          content: Form(
+            key: formKey,
+            child: TextFormField(
+              controller: motivoCtrl,
+              maxLines: 2,
+              decoration: const InputDecoration(
+                labelText: 'Observação / Motivo obrigatório *',
+                hintText: 'Descreva o ocorrido com o exemplar...',
+              ),
+              validator: (v) =>
+                  (v == null || v.trim().isEmpty) ? 'O motivo é obrigatório' : null,
+            ),
+          ),
+          actions: [
+            TextButton(
+              style: TextButton.styleFrom(foregroundColor: Colors.red),
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('CANCELAR'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(minimumSize: const Size(110, 42)),
+              onPressed: () {
+                if (!formKey.currentState!.validate()) return;
+                Navigator.pop(ctx, motivoCtrl.text.trim());
+              },
+              child: const Text('CONFIRMAR'),
+            ),
+          ],
+        ),
+      );
+
+      if (motivo == null) return;
+    }
+
+    try {
+      await ApiService.alterarStatusExemplar(
+        livroId: _livroAtual['id'] as int,
+        exemplarId: ex['id'] as int,
+        novoStatus: novoStatus,
+        motivo: motivo,
+      );
+      await _recarregarLivro();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Status do exemplar atualizado!'),
+            backgroundColor: Colors.green,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.toString().replaceAll('Exception: ', '')),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final List exemplares = (_livro['exemplares'] as List?) ?? [];
-    final disponiveis = exemplares.where((e) => e['status'] == 'Disponivel').length;
-    final List autores = (_livro['autores'] as List?) ?? [];
-    final List categorias = (_livro['categorias'] as List?) ?? [];
-    final localizacao = (_livro['localizacao'] ?? '').toString();
-    final nacionalidade = (_livro['nacionalidade'] ?? '').toString();
-    final isbn = (_livro['isbn'] ?? '').toString();
-    final editora = (_livro['editora'] ?? '').toString();
-    final ano = (_livro['ano'] ?? '').toString();
+    final autores = ((_livroAtual['autores'] as List?) ?? []).join(', ');
+    final categorias = ((_livroAtual['categorias'] as List?) ?? []).join(', ');
+    final List exemplares = (_livroAtual['exemplares'] as List?) ?? [];
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Detalhes da Obra'),
         actions: [
-          if (_podeGerenciarAcervo)
+          if (_podeEditarObra)
             IconButton(
-              tooltip: 'Editar dados do livro',
+              tooltip: 'Editar Obra',
               icon: const Icon(Icons.edit),
-              onPressed: _abrirModalEditarLivro,
+              onPressed: _abrirModalEditarObra,
             ),
         ],
       ),
@@ -648,228 +650,138 @@ class _LivroDetalhesScreenState extends State<LivroDetalhesScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            // CABEÇALHO DA OBRA
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _capaWidget(_livroAtual['capaPath']?.toString()),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        (_livroAtual['titulo'] ?? '').toString(),
+                        style: const TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.bold,
+                          color: AppTheme.primaryColor,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Autor(es): $autores',
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      const SizedBox(height: 4),
+                      Text('Editora: ${_livroAtual['editora'] ?? '-'}'),
+                      Text('Ano: ${_livroAtual['ano'] ?? '-'}'),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+
+            // FICHA TÉCNICA
             Card(
               child: Padding(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(14),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _capaGrande(_livro['capaPath']?.toString()),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                _livro['titulo'] ?? '',
-                                style: const TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.bold,
-                                  color: AppTheme.primaryColor,
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                              _linhaInfoNegrito('Autor(es):', autores.join(', ')),
-                              const SizedBox(height: 8),
-                              Wrap(
-                                spacing: 6,
-                                runSpacing: 4,
-                                children: [
-                                  ...categorias.asMap().entries.map((entry) {
-                                    final isPrincipal = entry.key == 0;
-                                    return Chip(
-                                      backgroundColor:
-                                          isPrincipal ? Colors.amber.shade100 : null,
-                                      label: Text(
-                                        isPrincipal
-                                            ? '${entry.value} (Principal)'
-                                            : entry.value.toString(),
-                                        style: TextStyle(
-                                          fontSize: 11.5,
-                                          fontWeight: isPrincipal
-                                              ? FontWeight.bold
-                                              : FontWeight.normal,
-                                        ),
-                                      ),
-                                      visualDensity: VisualDensity.compact,
-                                    );
-                                  }),
-                                  Chip(
-                                    backgroundColor: disponiveis > 0
-                                        ? Colors.green.shade50
-                                        : Colors.red.shade50,
-                                    label: Text(
-                                      '$disponiveis de ${exemplares.length} disponíveis',
-                                      style: TextStyle(
-                                        fontSize: 11.5,
-                                        fontWeight: FontWeight.bold,
-                                        color: disponiveis > 0
-                                            ? Colors.green.shade800
-                                            : Colors.red.shade700,
-                                      ),
-                                    ),
-                                    visualDensity: VisualDensity.compact,
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const Divider(height: 24),
-
-                    if (localizacao.isNotEmpty) ...[
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        margin: const EdgeInsets.only(bottom: 12),
-                        decoration: BoxDecoration(
-                          color: Colors.blue.shade50,
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: Colors.blue.shade200),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(Icons.place, color: Colors.blue.shade800, size: 20),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                'Localização: $localizacao',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.blue.shade900,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-
-                    _linhaInfoNegrito('ISBN:', isbn.isEmpty ? 'Não informado' : isbn),
-                    const SizedBox(height: 6),
-                    RichText(
-                      text: TextSpan(
-                        style: TextStyle(fontSize: 14, color: Colors.grey.shade900),
-                        children: [
-                          const TextSpan(
-                            text: 'Editora: ',
-                            style: TextStyle(fontWeight: FontWeight.bold),
-                          ),
-                          TextSpan(text: editora.isEmpty ? '-' : editora),
-                          const TextSpan(text: '  •  '),
-                          const TextSpan(
-                            text: 'Ano: ',
-                            style: TextStyle(fontWeight: FontWeight.bold),
-                          ),
-                          TextSpan(text: ano.isEmpty ? '-' : ano),
-                        ],
-                      ),
-                    ),
-                    if (nacionalidade.isNotEmpty) ...[
-                      const SizedBox(height: 6),
-                      _linhaInfoNegrito('País / Nacionalidade:', nacionalidade),
-                    ],
-                    if ((_livro['sinopse'] ?? '').toString().isNotEmpty) ...[
-                      const SizedBox(height: 12),
+                    Text('Categorias: $categorias'),
+                    const SizedBox(height: 4),
+                    Text('ISBN: ${(_livroAtual['isbn'] ?? '').toString().isNotEmpty ? _livroAtual['isbn'] : 'Não informado'}'),
+                    const SizedBox(height: 4),
+                    Text('País / Nacionalidade: ${(_livroAtual['nacionalidade'] ?? '').toString().isNotEmpty ? _livroAtual['nacionalidade'] : '-'}'),
+                    const SizedBox(height: 4),
+                    Text('Localização Física: ${(_livroAtual['localizacao'] ?? '').toString().isNotEmpty ? _livroAtual['localizacao'] : 'Não informada'}'),
+                    if ((_livroAtual['sinopse'] ?? '').toString().isNotEmpty) ...[
+                      const Divider(height: 18),
                       const Text(
-                        'Sinopse',
+                        'Sinopse:',
                         style: TextStyle(fontWeight: FontWeight.bold),
                       ),
                       const SizedBox(height: 4),
-                      Text(
-                        _livro['sinopse'],
-                        style: TextStyle(color: Colors.grey.shade800, height: 1.35),
-                      ),
+                      Text(_livroAtual['sinopse'].toString()),
                     ],
                   ],
                 ),
               ),
             ),
             const SizedBox(height: 20),
+
+            // LISTA DE EXEMPLARES FÍSICOS
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
-                  'Exemplares Físicos (Tombos)',
-                  style: TextStyle(
+                Text(
+                  'Exemplares Físicos (${exemplares.length})',
+                  style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
                     color: AppTheme.primaryColor,
                   ),
                 ),
-                if (_podeGerenciarAcervo)
+                if (_podeGerenciarExemplares)
                   TextButton.icon(
-                    onPressed: _abrirDialogNovoExemplar,
+                    onPressed: _abrirModalAdicionarExemplar,
                     icon: const Icon(Icons.add),
-                    label: const Text('Adicionar'),
+                    label: const Text('Novo Exemplar'),
                   ),
               ],
             ),
-            const SizedBox(height: 8),
-            if (exemplares.isEmpty)
-              const Card(
-                child: Padding(
-                  padding: EdgeInsets.all(16),
-                  child: Text('Nenhum exemplar físico cadastrado para este título.'),
-                ),
-              )
-            else
-              ...exemplares.map((ex) {
-                final status = (ex['status'] ?? 'Disponivel').toString();
-                final motivo = (ex['motivo'] ?? '').toString();
-                final cor = _corStatus(status);
-                final emprestado = status == 'Emprestado';
+            const SizedBox(height: 6),
 
-                return Card(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  child: ListTile(
-                    leading: Icon(Icons.qr_code_2, color: cor),
-                    title: Text(
-                      ex['tombo'] ?? '',
-                      style: const TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    subtitle: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          status,
-                          style: TextStyle(color: cor, fontWeight: FontWeight.w600),
-                        ),
-                        if (motivo.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 2),
-                            child: Text(
-                              'Motivo: $motivo',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: Colors.red.shade800,
-                                fontStyle: FontStyle.italic,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                    trailing: (_podeGerenciarAcervo && !emprestado)
-                        ? PopupMenuButton<String>(
-                            tooltip: 'Alterar status do exemplar',
-                            icon: const Icon(Icons.more_vert),
-                            onSelected: (novoStatus) =>
-                                _selecionarStatusExemplar(ex['id'], novoStatus),
-                            itemBuilder: (_) => _statusEditaveis.map((st) {
-                              return PopupMenuItem<String>(
-                                value: st.toString(),
-                                child: Text('Marcar como $st'),
-                              );
-                            }).toList(),
-                          )
-                        : null,
+            ...exemplares.map((item) {
+              final ex = item as Map;
+              final status = (ex['status'] ?? 'Disponivel').toString();
+              final motivo = (ex['motivo'] ?? '').toString();
+
+              Color corStatus = Colors.green.shade700;
+              if (status == 'Emprestado') corStatus = Colors.blue.shade700;
+              if (status == 'Manutencao') corStatus = Colors.amber.shade800;
+              if (status == 'Danificado' || status == 'Perdido') {
+                corStatus = Colors.red.shade700;
+              }
+
+              return Card(
+                margin: const EdgeInsets.only(bottom: 8),
+                child: ListTile(
+                  leading: const Icon(Icons.qr_code_2, color: AppTheme.primaryColor),
+                  title: Text(
+                    'Tombo: ${ex['tombo']}',
+                    style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
-                );
-              }),
+                  subtitle: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Status: $status',
+                        style: TextStyle(color: corStatus, fontWeight: FontWeight.w600),
+                      ),
+                      if (motivo.isNotEmpty)
+                        Text(
+                          'Obs: $motivo',
+                          style: TextStyle(fontSize: 12, color: Colors.red.shade800),
+                        ),
+                    ],
+                  ),
+                  trailing: (_podeGerenciarExemplares && status != 'Emprestado')
+                      ? PopupMenuButton<String>(
+                          onSelected: (novo) => _alterarStatusExemplar(ex, novo),
+                          itemBuilder: (_) => const [
+                            PopupMenuItem(value: 'Disponivel', child: Text('Disponível')),
+                            PopupMenuItem(value: 'Manutencao', child: Text('Manutenção')),
+                            PopupMenuItem(value: 'Danificado', child: Text('Danificado')),
+                            PopupMenuItem(value: 'Perdido', child: Text('Perdido')),
+                          ],
+                        )
+                      : null,
+                ),
+              );
+            }),
           ],
         ),
       ),

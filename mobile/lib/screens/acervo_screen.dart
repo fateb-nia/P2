@@ -4,16 +4,15 @@ import 'package:image_picker/image_picker.dart';
 import '../core/theme/app_theme.dart';
 import '../core/utils/validators.dart';
 import '../services/api_service.dart';
+import 'circulacao_screen.dart';
 import 'livro_detalhes_screen.dart';
 
 class AcervoScreen extends StatefulWidget {
-  final String empresa;
-  final String perfilLogado;
+  final Map usuarioLogado;
 
   const AcervoScreen({
     super.key,
-    required this.empresa,
-    required this.perfilLogado,
+    required this.usuarioLogado,
   });
 
   @override
@@ -30,10 +29,16 @@ class _AcervoScreenState extends State<AcervoScreen> {
   String _filtroCategoria = 'Todos';
   bool _apenasDisponiveis = false;
 
+  String get _empresa => (widget.usuarioLogado['empresa'] ?? '').toString();
+  String get _perfilLogado => (widget.usuarioLogado['perfil'] ?? 'Usuario').toString();
+
   bool get _podeGerenciarAcervo =>
-      widget.perfilLogado == 'Admin' ||
-      widget.perfilLogado == 'Gestor' ||
-      widget.perfilLogado == 'Operador';
+      _perfilLogado == 'Admin' ||
+      _perfilLogado == 'Gestor' ||
+      _perfilLogado == 'Operador';
+
+  bool get _podeEditarObra =>
+      _perfilLogado == 'Admin' || _perfilLogado == 'Gestor';
 
   @override
   void initState() {
@@ -44,10 +49,10 @@ class _AcervoScreenState extends State<AcervoScreen> {
   Future<void> _carregarDados() async {
     setState(() => _carregando = true);
     try {
-      final livros = await ApiService.listarLivros(empresa: widget.empresa);
-      final cats = await ApiService.listarAuxiliar(empresa: widget.empresa, tipo: 'categoria');
-      final auts = await ApiService.listarAuxiliar(empresa: widget.empresa, tipo: 'autor');
-      final eds = await ApiService.listarAuxiliar(empresa: widget.empresa, tipo: 'editora');
+      final livros = await ApiService.listarLivros(empresa: _empresa);
+      final cats = await ApiService.listarAuxiliar(empresa: _empresa, tipo: 'categoria');
+      final auts = await ApiService.listarAuxiliar(empresa: _empresa, tipo: 'autor');
+      final eds = await ApiService.listarAuxiliar(empresa: _empresa, tipo: 'editora');
 
       if (mounted) {
         setState(() {
@@ -117,6 +122,154 @@ class _AcervoScreenState extends State<AcervoScreen> {
     );
   }
 
+  // ===========================================================================
+  // MENU RÁPIDO AO CLICAR NO LIVRO DO ACERVO (DETALHES / EDITAR / EMPRESTAR)
+  // ===========================================================================
+
+  void _abrirMenuOpcoesLivro(Map livro) {
+    final disponiveis = _contarDisponiveis(livro);
+
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    _capaWidget(livro['capaPath']?.toString(), largura: 42, altura: 58),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            livro['titulo'] ?? '',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: AppTheme.primaryColor,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            disponiveis > 0
+                                ? '$disponiveis exemplar(es) disponível(is)'
+                                : 'Sem exemplares disponíveis no momento',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: disponiveis > 0 ? Colors.green.shade700 : Colors.red.shade700,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const Divider(height: 22),
+
+                ListTile(
+                  leading: const CircleAvatar(
+                    backgroundColor: Color(0xFFE8EEF5),
+                    child: Icon(Icons.visibility_outlined, color: AppTheme.primaryColor),
+                  ),
+                  title: const Text('Ver Detalhes', style: TextStyle(fontWeight: FontWeight.w600)),
+                  subtitle: const Text('Ficha completa, sinopse e lista de exemplares'),
+                  onTap: () async {
+                    Navigator.pop(ctx);
+                    await Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => LivroDetalhesScreen(
+                          livro: livro,
+                          empresa: _empresa,
+                          perfilLogado: _perfilLogado,
+                        ),
+                      ),
+                    );
+                    _carregarDados();
+                  },
+                ),
+
+                if (_podeEditarObra)
+                  ListTile(
+                    leading: CircleAvatar(
+                      backgroundColor: Colors.amber.shade100,
+                      child: Icon(Icons.edit_outlined, color: Colors.amber.shade900),
+                    ),
+                    title: const Text('Editar Obra', style: TextStyle(fontWeight: FontWeight.w600)),
+                    subtitle: const Text('Alterar título, autores, categorias, capa ou localização'),
+                    onTap: () async {
+                      Navigator.pop(ctx);
+                      await Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => LivroDetalhesScreen(
+                            livro: livro,
+                            empresa: _empresa,
+                            perfilLogado: _perfilLogado,
+                            abrirEdicaoInicial: true,
+                          ),
+                        ),
+                      );
+                      _carregarDados();
+                    },
+                  ),
+
+                ListTile(
+                  enabled: disponiveis > 0,
+                  leading: CircleAvatar(
+                    backgroundColor: disponiveis > 0 ? Colors.green.shade100 : Colors.grey.shade200,
+                    child: Icon(
+                      Icons.swap_horiz,
+                      color: disponiveis > 0 ? Colors.green.shade800 : Colors.grey,
+                    ),
+                  ),
+                  title: Text(
+                    _podeGerenciarAcervo ? 'Emprestar Livro' : 'Solicitar Empréstimo',
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: Text(
+                    disponiveis > 0
+                        ? (_podeGerenciarAcervo
+                            ? 'Registrar retirada rápida para um leitor'
+                            : 'Enviar pedido de empréstimo desta obra')
+                        : 'Indisponível para empréstimo no momento',
+                  ),
+                  onTap: disponiveis > 0
+                      ? () async {
+                          Navigator.pop(ctx);
+                          await Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => CirculacaoScreen(
+                                usuarioLogado: widget.usuarioLogado,
+                                livroPreSelecionado: livro,
+                              ),
+                            ),
+                          );
+                          _carregarDados();
+                        }
+                      : null,
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   void _abrirModalNovoLivro() {
     final formKey = GlobalKey<FormState>();
     final tituloCtrl = TextEditingController();
@@ -174,7 +327,6 @@ class _AcervoScreenState extends State<AcervoScreen> {
                       ),
                       const SizedBox(height: 16),
 
-                      // SELETOR DE FOTO DE CAPA
                       Row(
                         children: [
                           _capaWidget(capaSelecionadaPath, largura: 64, altura: 88),
@@ -224,7 +376,6 @@ class _AcervoScreenState extends State<AcervoScreen> {
                       ),
                       const SizedBox(height: 12),
 
-                      // MÚLTIPLOS AUTORES
                       Autocomplete<String>(
                         optionsBuilder: (val) {
                           final t = val.text.trim().toLowerCase();
@@ -290,7 +441,6 @@ class _AcervoScreenState extends State<AcervoScreen> {
                       ],
                       const SizedBox(height: 12),
 
-                      // MÚLTIPLAS CATEGORIAS
                       Autocomplete<String>(
                         optionsBuilder: (val) {
                           final t = val.text.trim().toLowerCase();
@@ -356,7 +506,6 @@ class _AcervoScreenState extends State<AcervoScreen> {
                       ],
                       const SizedBox(height: 12),
 
-                      // EDITORA OBRIGATÓRIA
                       Autocomplete<String>(
                         optionsBuilder: (val) {
                           final t = val.text.trim().toLowerCase();
@@ -397,7 +546,6 @@ class _AcervoScreenState extends State<AcervoScreen> {
                       ),
                       const SizedBox(height: 12),
 
-                      // ISBN E ANO
                       Row(
                         children: [
                           Expanded(
@@ -491,7 +639,6 @@ class _AcervoScreenState extends State<AcervoScreen> {
                         decoration: const InputDecoration(labelText: 'Sinopse / Resumo'),
                       ),
 
-                      // ALERTA VISÍVEL DENTRO DO MODAL SE HOUVER CAMPOS PENDENTES
                       if (mensagemErroModal != null) ...[
                         const SizedBox(height: 14),
                         Container(
@@ -521,7 +668,6 @@ class _AcervoScreenState extends State<AcervoScreen> {
                       ],
                       const SizedBox(height: 18),
 
-                      // BOTÕES CANCELAR (VERMELHO À ESQUERDA) E SALVAR (À DIREITA)
                       Row(
                         children: [
                           Expanded(
@@ -548,7 +694,7 @@ class _AcervoScreenState extends State<AcervoScreen> {
                                       if (!formKey.currentState!.validate()) {
                                         setModalState(() {
                                           mensagemErroModal =
-                                              'Preencha todos os campos obrigatórios destacados em vermelho (Título, Autor, Categoria, Editora e Tombo).';
+                                              'Preencha todos os campos obrigatórios destacados em vermelho.';
                                         });
                                         return;
                                       }
@@ -556,7 +702,7 @@ class _AcervoScreenState extends State<AcervoScreen> {
                                       setModalState(() => salvando = true);
                                       try {
                                         await ApiService.cadastrarLivro(
-                                          empresa: widget.empresa,
+                                          empresa: _empresa,
                                           titulo: tituloCtrl.text,
                                           autores: autoresSelecionados,
                                           isbn: isbnCtrl.text,
@@ -700,7 +846,7 @@ class _AcervoScreenState extends State<AcervoScreen> {
                                   Text('$autoresTexto • $catPrincipal'),
                                   const SizedBox(height: 6),
                                   Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                     decoration: BoxDecoration(
                                       color: disponiveis > 0
                                           ? Colors.green.shade50
@@ -714,33 +860,21 @@ class _AcervoScreenState extends State<AcervoScreen> {
                                     ),
                                     child: Text(
                                       disponiveis > 0
-                                          ? '$disponiveis de ${exemplares.length} disponíveis'
-                                          : 'Indisponível (0 de ${exemplares.length})',
+                                          ? '$disponiveis de ${exemplares.length} disponível(is)'
+                                          : 'Indisponível (0/${exemplares.length})',
                                       style: TextStyle(
-                                        fontSize: 11.5,
+                                        fontSize: 12,
                                         fontWeight: FontWeight.bold,
                                         color: disponiveis > 0
                                             ? Colors.green.shade800
-                                            : Colors.red.shade700,
+                                            : Colors.red.shade800,
                                       ),
                                     ),
                                   ),
                                 ],
                               ),
-                              trailing: const Icon(Icons.chevron_right),
-                              onTap: () async {
-                                await Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) => LivroDetalhesScreen(
-                                      livro: livro,
-                                      empresa: widget.empresa,
-                                      perfilLogado: widget.perfilLogado,
-                                    ),
-                                  ),
-                                );
-                                _carregarDados();
-                              },
+                              trailing: const Icon(Icons.more_vert),
+                              onTap: () => _abrirMenuOpcoesLivro(livro),
                             ),
                           );
                         },
