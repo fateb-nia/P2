@@ -11,7 +11,7 @@ use PDO;
 /** RF02 - Efetuar Login, RN01, RN22, RNF03. */
 final class AuthService
 {
-    private const MSG_CREDENCIAIS = 'Empresa, usuário ou senha inválidos.';
+    private const MSG_CREDENCIAIS = 'Usuário ou senha inválidos.';
     private const MSG_SESSAO = 'Sessão inválida ou expirada.';
 
     public function __construct(private PDO $pdo, private TokenService $tokens)
@@ -19,12 +19,11 @@ final class AuthService
     }
 
     /** @return array<string, mixed> */
-    public function login(string $empresa, string $login, string $senha): array
+    public function login(string $login, string $senha): array
     {
-        $empresa = strtolower(trim($empresa));
         $login = trim($login);
-        if ($empresa === '' || $login === '' || $senha === '') {
-            throw new ValidacaoException('Informe empresa, usuário e senha.');
+        if ($login === '' || $senha === '') {
+            throw new ValidacaoException('Informe usuário e senha.');
         }
 
         $stmt = $this->pdo->prepare(
@@ -34,13 +33,13 @@ final class AuthService
                FROM usuarios u
                JOIN empresas e ON e.id = u.empresa_id
                JOIN perfis p ON p.id = u.perfil_id AND p.empresa_id = u.empresa_id
-              WHERE e.codigo = :empresa AND u.login = :login
+              WHERE u.login = :login
               LIMIT 1'
         );
-        $stmt->execute([':empresa' => $empresa, ':login' => $login]);
+        $stmt->execute([':login' => $login]);
         $u = $stmt->fetch();
 
-        // Mesmo custo de tempo exista ou nao o usuario: nao revela quais empresas/logins existem.
+        // Mesmo custo de tempo exista ou nao o usuario: nao revela quais logins existem.
         $hash = ($u && $u['senha_hash'] !== null) ? $u['senha_hash'] : self::hashFicticio();
         $senhaOk = password_verify($senha, $hash);
 

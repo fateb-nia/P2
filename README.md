@@ -59,8 +59,14 @@ Rode um comando por vez, na pasta onde ficam seus projetos (ex.: `C:\projetos`).
    ```
    docker exec -i biblioteca_db mysql -u devuser -pdevpassword biblioteca_nia < backend\database\migrations\003_token_versao.sql
    ```
+   ```
+   docker exec -i biblioteca_db mysql -u devuser -pdevpassword biblioteca_nia < backend\database\migrations\004_perfil_sistema.sql
+   ```
+   ```
+   docker exec -i biblioteca_db mysql -u devuser -pdevpassword biblioteca_nia < backend\database\migrations\005_login_global.sql
+   ```
 
-7. Criar uma empresa de teste com o admin (a senha é pedida no terminal, mínimo 8 caracteres)
+7. Criar uma empresa de teste com o admin (a senha é pedida no terminal, mínimo 8 caracteres; o login do admin precisa ser único no sistema todo)
    ```
    docker exec -it biblioteca_api php bin/criar-empresa.php --nome="FATEB" --codigo=fateb --admin-nome="Seu Nome" --admin-login=admin
    ```

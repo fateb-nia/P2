@@ -42,9 +42,9 @@ Pública.
 
 **Requisição**
 ```json
-{"empresa": "fateb", "login": "admin", "senha": "********"}
+{"login": "admin", "senha": "********"}
 ```
-- `empresa`: código da empresa (o app pode guardar após o primeiro login). Maiúsculas/minúsculas são ignoradas.
+- O login é único no sistema todo, então não é preciso informar a empresa. Maiúsculas/minúsculas no login são ignoradas.
 
 **200**
 ```json
@@ -61,8 +61,8 @@ Pública.
 **Erros**
 | Status | Mensagem | Quando |
 |---|---|---|
-| 422 | `Informe empresa, usuário e senha.` | Campo vazio |
-| 401 | `Empresa, usuário ou senha inválidos.` | Qualquer dado errado (não diz qual) |
+| 422 | `Informe usuário e senha.` | Campo vazio |
+| 401 | `Usuário ou senha inválidos.` | Qualquer dado errado (não diz qual), ou usuário de balcão sem login |
 | 403 | `Empresa inativa. Procure o administrador do sistema.` | Senha certa, empresa inativa |
 | 403 | `Usuário inativo. Procure o administrador da biblioteca.` | Senha certa, usuário inativo |
 | 403 | `Usuário sem acesso ao sistema. Procure o administrador da biblioteca.` | Senha certa, usuário só de balcão (RN22) |
@@ -154,9 +154,67 @@ Exige `perfis.gerenciar`. Inativa ou reativa (nunca exclui).
 
 ---
 
+## Usuários (RF04)
+
+Todas as rotas exigem `usuarios.gerenciar`. Usuário de outra empresa responde **404**.
+
+Objeto usuário:
+```json
+{
+  "id": 4, "nome": "Carla", "matricula": "F001", "login": "carla",
+  "acesso_sistema": true, "ativo": true,
+  "perfil": {"id": 4, "nome": "Bibliotecário", "permissoes": ["acervo.gerenciar"]},
+  "criado_em": "2026-11-17 19:43:12"
+}
+```
+A senha nunca é devolvida.
+
+Regras:
+- `perfil_id` obrigatório; precisa ser um perfil **ativo** da mesma empresa (RN02, RN05).
+- `acesso_sistema` (padrão `true`): com acesso, `login` e `senha` são obrigatórios. Sem acesso (usuário de balcão, RN22), não faz login: `login` e `senha` são ignorados e apagados (RF04 item 5).
+- `login`: único **no sistema todo**; 3 a 80 caracteres (letras, números, `.`, `-`, `_`, `@` — e-mail serve).
+- `senha`: mínimo 8 caracteres.
+- `matricula`: opcional; única dentro da empresa quando informada (RF04 item 6, RN19).
+- Ninguém atribui perfil com permissões que não tem, nem altera usuário com perfil "acima" do seu → **403**.
+- Ninguém troca o próprio perfil, remove o próprio acesso ou se inativa → **409**.
+
+### GET /usuarios
+Filtros opcionais: `?ativo=1` / `?ativo=0`, `?busca=texto` (nome, matrícula ou login). **200**: lista ordenada por nome.
+
+### GET /usuarios/{id}
+**200** usuário · **404** `Usuário não encontrado.`
+
+### POST /usuarios
+```json
+{"nome": "Carla", "perfil_id": 4, "matricula": "F001", "acesso_sistema": true, "login": "carla", "senha": "********"}
+```
+Usuário de balcão:
+```json
+{"nome": "João", "perfil_id": 5, "matricula": "A123", "acesso_sistema": false}
+```
+**201** usuário · **422** dados inválidos (todos os erros juntos na mensagem) · **409** `Este login já está em uso. Escolha outro.` ou `Já existe um usuário com esta matrícula nesta empresa.` · **403** perfil acima do seu.
+
+### PUT /usuarios/{id}
+Mesmo corpo do POST. **Substitui todos os campos**: envie o usuário completo (campo omitido = apagado, ex.: `matricula`).
+- `senha` é opcional na edição: se vier, troca a senha e **encerra as sessões** abertas desse usuário.
+- Ao dar acesso a quem não tinha, `senha` passa a ser obrigatória.
+- Ao tirar o acesso, as sessões do usuário são encerradas.
+
+**200** usuário · **404** · **409** · **422** · **403**.
+
+### PATCH /usuarios/{id}/status
+```json
+{"ativo": false}
+```
+Inativa ou reativa (nunca exclui). Usuário inativo perde a sessão na hora e não faz login (RN01).
+**200** usuário · **409** `Você não pode inativar o seu próprio usuário.` ou `O perfil deste usuário está inativo. Troque o perfil antes de reativá-lo.` · **422**.
+
+---
+
 ## Histórico do contrato
 
 | Data | Mudança |
 |---|---|
 | 2026-11-17 | health, auth/login, auth/me, auth/logout |
 | 2026-11-17 | permissoes, perfis (RF03) |
+| 2026-11-17 | **login sem empresa** (`{login, senha}`); usuarios (RF04) |

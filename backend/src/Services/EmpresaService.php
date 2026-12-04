@@ -97,6 +97,9 @@ final class EmpresaService
             if (($e->errorInfo[1] ?? null) === 1062 && str_contains($e->getMessage(), 'uk_empresa_codigo')) {
                 throw new ConflitoException("Ja existe empresa com o codigo '{$codigo}'.");
             }
+            if (($e->errorInfo[1] ?? null) === 1062 && str_contains($e->getMessage(), 'uk_usuario_login')) {
+                throw new ConflitoException("O login '{$adminLogin}' ja esta em uso. Escolha outro para o admin.");
+            }
             throw $e;
         } catch (Throwable $e) {
             $this->pdo->rollBack();

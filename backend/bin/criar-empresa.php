@@ -69,4 +69,4 @@ echo "Empresa criada.\n";
 echo "  empresa_id: {$resultado['empresa_id']}\n";
 echo "  perfil Admin id: {$resultado['perfil_id']}\n";
 echo "  usuario admin id: {$resultado['usuario_id']}\n";
-echo "Login no app: empresa={$resultado['codigo']}  usuario={$opts['admin-login']}\n";
+echo "Login no app: usuario={$opts['admin-login']} (codigo da empresa: {$resultado['codigo']})\n";

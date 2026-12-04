@@ -13,6 +13,7 @@ use App\Core\HttpException;
 use App\Core\Response;
 use App\Core\Router;
 use App\Services\PerfilService;
+use App\Services\UsuarioService;
 
 // Erros esperados (HttpException) viram a resposta com o status dela.
 // Os demais: registra no log do container e devolve 500 sem expor detalhes ao cliente.
@@ -63,7 +64,6 @@ $router->add('GET', '/api/v1/health', function (): void {
 // RF02 - Efetuar login
 $router->add('POST', '/api/v1/auth/login', function (array $params, array $body) use ($auth): void {
     $resultado = $auth()->login(
-        (string) ($body['empresa'] ?? ''),
         (string) ($body['login'] ?? ''),
         (string) ($body['senha'] ?? '')
     );
@@ -127,6 +127,40 @@ $router->add('PATCH', '/api/v1/perfis/{id}/status', function (array $p, array $b
     $ctx->exigir(Permissoes::PERFIS_GERENCIAR);
     Response::json(
         (new PerfilService(Database::getConnection()))->alterarStatus($ctx, (int) $p['id'], $body['ativo'] ?? null)
+    );
+});
+
+// RF04 - Usuarios
+$router->add('GET', '/api/v1/usuarios', function () use ($logado, $filtroAtivo): void {
+    $ctx = $logado();
+    $ctx->exigir(Permissoes::USUARIOS_GERENCIAR);
+    $busca = isset($_GET['busca']) ? (string) $_GET['busca'] : null;
+    Response::json((new UsuarioService(Database::getConnection()))->listar($ctx, $filtroAtivo(), $busca));
+});
+
+$router->add('GET', '/api/v1/usuarios/{id}', function (array $p) use ($logado): void {
+    $ctx = $logado();
+    $ctx->exigir(Permissoes::USUARIOS_GERENCIAR);
+    Response::json((new UsuarioService(Database::getConnection()))->buscar($ctx, (int) $p['id']));
+});
+
+$router->add('POST', '/api/v1/usuarios', function (array $p, array $body) use ($logado): void {
+    $ctx = $logado();
+    $ctx->exigir(Permissoes::USUARIOS_GERENCIAR);
+    Response::json((new UsuarioService(Database::getConnection()))->criar($ctx, $body), 201);
+});
+
+$router->add('PUT', '/api/v1/usuarios/{id}', function (array $p, array $body) use ($logado): void {
+    $ctx = $logado();
+    $ctx->exigir(Permissoes::USUARIOS_GERENCIAR);
+    Response::json((new UsuarioService(Database::getConnection()))->atualizar($ctx, (int) $p['id'], $body));
+});
+
+$router->add('PATCH', '/api/v1/usuarios/{id}/status', function (array $p, array $body) use ($logado): void {
+    $ctx = $logado();
+    $ctx->exigir(Permissoes::USUARIOS_GERENCIAR);
+    Response::json(
+        (new UsuarioService(Database::getConnection()))->alterarStatus($ctx, (int) $p['id'], $body['ativo'] ?? null)
     );
 });
 
