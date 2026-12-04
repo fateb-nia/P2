@@ -71,6 +71,9 @@ Rode um comando por vez, na pasta onde ficam seus projetos (ex.: `C:\projetos`).
    ```
    docker exec -i biblioteca_db mysql -u devuser -pdevpassword biblioteca_nia < backend\database\migrations\007_autor_nacionalidade.sql
    ```
+   ```
+   docker exec -i biblioteca_db mysql -u devuser -pdevpassword biblioteca_nia < backend\database\migrations\008_livros_app.sql
+   ```
 
 7. Criar uma empresa de teste: pelo app (tela "Cadastre-se") ou pelo terminal (a senha é pedida, mínimo 6 caracteres)
    ```
@@ -105,6 +108,7 @@ Erro `Duplicate column name` numa migration = ela já estava aplicada; pode segu
 | Ligar o ambiente | `docker compose up -d` |
 | Desligar (mantém os dados) | `docker compose stop` |
 | Ver logs da API | `docker compose logs -f api` |
+| Capas dos livros | ficam em `backend/storage/capas` (fora do Git) |
 | Entrar no MySQL | `docker exec -it biblioteca_db mysql -u devuser -pdevpassword biblioteca_nia` |
 
 App Flutter no emulador Android: a API fica em `http://10.0.2.2:8080` (o emulador não enxerga `localhost` da máquina).

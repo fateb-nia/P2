@@ -13,7 +13,9 @@ use App\Core\HttpException;
 use App\Core\Response;
 use App\Core\Router;
 use App\Services\AuxiliarService;
+use App\Services\CapaStorage;
 use App\Services\EmpresaService;
+use App\Services\LivroService;
 use App\Services\PerfilService;
 use App\Services\UsuarioService;
 
@@ -32,7 +34,17 @@ $method = $_SERVER['REQUEST_METHOD'];
 $uri = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) ?? '/';
 
 $body = [];
-$raw = file_get_contents('php://input');
+$contentType = strtolower((string) ($_SERVER['CONTENT_TYPE'] ?? ''));
+$tamanho = (int) ($_SERVER['CONTENT_LENGTH'] ?? 0);
+$limitePost = (function (string $v): int {
+    $n = (int) $v;
+    return match (strtolower(substr(trim($v), -1))) { 'g' => $n << 30, 'm' => $n << 20, 'k' => $n << 10, default => $n };
+})((string) ini_get('post_max_size'));
+if ($limitePost > 0 && $tamanho > $limitePost) {
+    // O PHP descarta o corpo inteiro quando passa de post_max_size (ex.: imagem muito grande).
+    Response::erro('Arquivo grande demais. A capa deve ter no máximo 2 MB.', 413);
+}
+$raw = str_starts_with($contentType, 'multipart/form-data') ? '' : file_get_contents('php://input');
 if ($raw !== '' && $raw !== false) {
     $body = json_decode($raw, true);
     if (!is_array($body)) {
@@ -208,5 +220,98 @@ foreach (AuxiliarService::tipos() as $tipo) {
         Response::ok([$s->singular() => $s->alterarStatus($ctx, (int) $p['id'], $body['ativo'] ?? null)]);
     });
 }
+
+// --- RF08/RF09/RF10/RF11/RF17: livros, exemplares e capa -----------------------
+// Leitura: qualquer usuario logado (catalogo). Escrita: acervo.gerenciar.
+$inteiroGet = fn (string $k): ?int => isset($_GET[$k]) && ctype_digit((string) $_GET[$k]) ? (int) $_GET[$k] : null;
+
+$router->add('GET', '/api/v1/livros', function () use ($logado, $pdo, $filtroAtivo, $inteiroGet): void {
+    Response::ok(['dados' => (new LivroService($pdo()))->listar($logado(), [
+        'ativo' => $filtroAtivo(),
+        'busca' => isset($_GET['busca']) ? (string) $_GET['busca'] : null,
+        'autor_id' => $inteiroGet('autor_id'),
+        'categoria_id' => $inteiroGet('categoria_id'),
+    ])]);
+});
+
+$router->add('GET', '/api/v1/livros/{id}', function (array $p) use ($logado, $pdo): void {
+    Response::ok(['livro' => (new LivroService($pdo()))->buscar($logado(), (int) $p['id'])]);
+});
+
+$router->add('POST', '/api/v1/livros', function (array $p, array $body) use ($logado, $pdo): void {
+    $ctx = $logado();
+    $ctx->exigir(Permissoes::ACERVO_GERENCIAR);
+    Response::ok(['livro' => (new LivroService($pdo()))->criar($ctx, $body)], 201);
+});
+
+$router->add('PUT', '/api/v1/livros/{id}', function (array $p, array $body) use ($logado, $pdo): void {
+    $ctx = $logado();
+    $ctx->exigir(Permissoes::ACERVO_GERENCIAR);
+    Response::ok(['livro' => (new LivroService($pdo()))->atualizar($ctx, (int) $p['id'], $body)]);
+});
+
+$router->add('PATCH', '/api/v1/livros/{id}/status', function (array $p, array $body) use ($logado, $pdo): void {
+    $ctx = $logado();
+    $ctx->exigir(Permissoes::ACERVO_GERENCIAR);
+    Response::ok(['livro' => (new LivroService($pdo()))->alterarStatus($ctx, (int) $p['id'], $body['ativo'] ?? null)]);
+});
+
+$router->add('POST', '/api/v1/livros/{id}/exemplares', function (array $p, array $body) use ($logado, $pdo): void {
+    $ctx = $logado();
+    $ctx->exigir(Permissoes::ACERVO_GERENCIAR);
+    Response::ok(['exemplar' => (new LivroService($pdo()))->adicionarExemplar($ctx, (int) $p['id'], $body)], 201);
+});
+
+$router->add('PUT', '/api/v1/exemplares/{id}', function (array $p, array $body) use ($logado, $pdo): void {
+    $ctx = $logado();
+    $ctx->exigir(Permissoes::ACERVO_GERENCIAR);
+    Response::ok(['exemplar' => (new LivroService($pdo()))->atualizarExemplar($ctx, (int) $p['id'], $body)]);
+});
+
+$router->add('PATCH', '/api/v1/exemplares/{id}/status', function (array $p, array $body) use ($logado, $pdo): void {
+    $ctx = $logado();
+    $ctx->exigir(Permissoes::ACERVO_GERENCIAR);
+    Response::ok(['exemplar' => (new LivroService($pdo()))->alterarStatusExemplar(
+        $ctx, (int) $p['id'], $body['status'] ?? null, $body['motivo'] ?? null
+    )]);
+});
+
+$router->add('PATCH', '/api/v1/exemplares/{id}/ativo', function (array $p, array $body) use ($logado, $pdo): void {
+    $ctx = $logado();
+    $ctx->exigir(Permissoes::ACERVO_GERENCIAR);
+    Response::ok(['exemplar' => (new LivroService($pdo()))->alterarAtivoExemplar($ctx, (int) $p['id'], $body['ativo'] ?? null)]);
+});
+
+// Capa: multipart/form-data, campo "capa" (JPG, PNG ou WEBP, ate 2 MB). Substitui a anterior.
+$router->add('POST', '/api/v1/livros/{id}/capa', function (array $p) use ($logado, $pdo): void {
+    $ctx = $logado();
+    $ctx->exigir(Permissoes::ACERVO_GERENCIAR);
+    $livros = new LivroService($pdo());
+    $id = (int) $p['id'];
+    $anterior = $livros->capaArquivo($ctx, $id);
+    $storage = new CapaStorage();
+    $novo = $storage->salvar($ctx->empresaId, $id, $_FILES['capa'] ?? null);
+    $livros->definirCapa($ctx, $id, $novo);
+    $storage->remover($anterior);
+    Response::ok(['livro' => $livros->buscar($ctx, $id)]);
+});
+
+$router->add('GET', '/api/v1/livros/{id}/capa', function (array $p) use ($logado, $pdo): void {
+    $arquivo = (new LivroService($pdo()))->capaArquivo($logado(), (int) $p['id']);
+    if ($arquivo === null) {
+        Response::erro('Este livro não tem capa.', 404);
+    }
+    (new CapaStorage())->enviar($arquivo);
+});
+
+$router->add('DELETE', '/api/v1/livros/{id}/capa', function (array $p) use ($logado, $pdo): void {
+    $ctx = $logado();
+    $ctx->exigir(Permissoes::ACERVO_GERENCIAR);
+    $livros = new LivroService($pdo());
+    $anterior = $livros->capaArquivo($ctx, (int) $p['id']);
+    $livros->definirCapa($ctx, (int) $p['id'], null);
+    (new CapaStorage())->remover($anterior);
+    Response::semConteudo();
+});
 
 $router->dispatch($method, $uri, $body);

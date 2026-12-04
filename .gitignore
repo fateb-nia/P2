@@ -10,3 +10,6 @@ backend/vendor/
 *.log
 Thumbs.db
 .DS_Store
+
+# Arquivos enviados (capas dos livros)
+backend/storage/

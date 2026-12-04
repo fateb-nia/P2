@@ -216,9 +216,99 @@ Erros: **409** `Já existe um registro com o nome "...".` (mesma mensagem que o 
 
 ---
 
+## 5. Livros, exemplares e capa (RF08, RF09, RF10, RF11, RF17)
+
+**Ler** (catálogo): qualquer usuário logado. Quem não tem `acervo.gerenciar` só vê livros e exemplares **ativos**.
+**Criar, editar, inativar, mudar status e enviar capa**: exige `acervo.gerenciar`.
+
+> Escopo em validação com o professor (card "Escopo" no Trello): **vários autores e categorias por livro** (o documento original deixava fora do MVP) e **código de barras opcional** no exemplar (o RF09 exige).
+
+### Objeto livro
+```json
+{
+  "id": 1, "titulo": "Código Limpo",
+  "autores": ["Robert C. Martin", "Martin Fowler"], "autor_ids": [1, 2],
+  "categorias": ["Tecnologia", "Engenharia de Software"], "categoria_ids": [1, 2],
+  "editora": "Alta Books", "editora_id": 1,
+  "isbn": "9788576082675", "ano": "2009", "nacionalidade": "Estados Unidos",
+  "localizacao": "Corredor 2, Coluna 3", "sinopse": "...",
+  "capa_url": "/api/v1/livros/1/capa",
+  "ativo": true, "exemplares_total": 3, "exemplares_disponiveis": 2,
+  "exemplares": [
+    {"id": 1, "livro_id": 1, "tombo": "PAT-001-1", "codigo_barras": null, "status": "Disponivel", "motivo": null, "ativo": true}
+  ]
+}
+```
+- `exemplares_total` e `exemplares_disponiveis` contam só exemplares ativos (RF11 item 2).
+- `status` do exemplar: `Disponivel`, `Emprestado`, `Reservado`, `Manutencao`, `Danificado`, `Perdido`.
+- `capa_url` é `null` quando não há capa.
+
+### GET /api/v1/livros
+Filtros: `?busca=texto` (título, ISBN, nome de autor ou de categoria — RF11), `?autor_id=1`, `?categoria_id=2`, `?ativo=1|0` (só para quem gerencia o acervo). `{"sucesso": true, "dados": [livro]}`, ordenado por título.
+
+### GET /api/v1/livros/{id}
+`{"sucesso": true, "livro": {...}}` · **404** `Livro não encontrado.` (inclusive livro inativo para quem não gerencia).
+
+### POST /api/v1/livros (RF08)
+```json
+{
+  "titulo": "Código Limpo",
+  "autores": ["Robert C. Martin", "Martin Fowler"],
+  "categorias": ["Tecnologia", "Engenharia de Software"],
+  "editora": "Alta Books",
+  "isbn": "978-85-7608-267-5", "ano": "2009",
+  "nacionalidade": "Estados Unidos", "localizacao": "Corredor 2", "sinopse": "...",
+  "tombo_inicial": "PAT-001", "quantidade_exemplares": 3
+}
+```
+- `autores`, `categorias`: lista de **nomes** (como o app envia) ou de **ids**. Pelo menos um de cada.
+- `editora`: nome, ou `editora_id`.
+- Autor, categoria e editora precisam existir e estar **ativos** (RN06, RN05).
+- `isbn` opcional; pontuação é removida; 10 ou 13 dígitos; não repete na empresa.
+- `ano` opcional (até 4 dígitos). `nacionalidade` (80), `localizacao` (150), `sinopse` (5000) opcionais.
+- Exemplares junto (opcional): `tombo_inicial` + `quantidade_exemplares` (1 a 50). Um exemplar usa o tombo como está; vários viram `PAT-001-1`, `PAT-001-2`… Tombo é salvo em maiúsculas. Se um tombo já existir, nada é gravado.
+
+**201** `{"sucesso": true, "livro": {...}}` · **400** lista de problemas · **409** `Já existe um livro cadastrado com o ISBN "..." nesta instituição.` ou `O código de tombo "..." já está em uso no acervo.`
+
+### PUT /api/v1/livros/{id}
+Mesmo corpo, sem os campos de exemplar. Substitui tudo, inclusive a lista de autores e categorias. Autor, categoria ou editora **já ligados** ao livro podem continuar mesmo se inativados depois (RF10 item 2).
+
+### PATCH /api/v1/livros/{id}/status
+`{"ativo": false}` · **409** `Este livro tem N empréstimo(s) em aberto e não pode ser inativado. Registre a devolução antes.` (RN07)
+
+### POST /api/v1/livros/{id}/exemplares (RF09)
+`{"tombo": "DC-01", "codigo_barras": "789000001"}` — nasce `Disponivel`. Tombo e código de barras únicos na empresa (RN19). Livro inativo não recebe exemplar (409).
+**201** `{"sucesso": true, "exemplar": {...}}`
+
+### PUT /api/v1/exemplares/{id}
+`{"tombo": "...", "codigo_barras": "..."}` — edita os dois.
+
+### PATCH /api/v1/exemplares/{id}/status (RF17)
+```json
+{"status": "Danificado", "motivo": "Capa rasgada"}
+```
+- Aceita `Disponivel`, `Manutencao` (com ou sem acento), `Perdido`, `Danificado`. `Perdido` e `Danificado` exigem `motivo`.
+- `Emprestado` e `Reservado` só mudam pelos fluxos de empréstimo e reserva; exemplar com empréstimo em aberto não muda à mão → **409**.
+
+### PATCH /api/v1/exemplares/{id}/ativo
+`{"ativo": false}` — inativa (nunca exclui). Emprestado, reservado ou com empréstimo em aberto → **409**.
+
+### Capa do livro
+As imagens ficam numa pasta do servidor (`backend/storage/capas`), fora da pasta pública, e só saem pela API, com login e da mesma empresa.
+
+| Rota | Detalhe |
+|---|---|
+| `POST /api/v1/livros/{id}/capa` | `multipart/form-data`, campo **`capa`**. JPG, PNG ou WEBP, até **2 MB** e 5000 px. Substitui a anterior. Resposta: o livro atualizado. |
+| `GET /api/v1/livros/{id}/capa` | Devolve a imagem. Precisa do cabeçalho `Authorization` (no Flutter: `Image.network(url, headers: {'Authorization': 'Bearer $token'})`). |
+| `DELETE /api/v1/livros/{id}/capa` | Remove a capa. **204**. |
+
+Erros: **400** `A capa deve ser uma imagem JPG, PNG ou WEBP.` (o tipo é conferido pelo conteúdo do arquivo, não pelo nome) · **400** `A imagem deve ter no máximo 2 MB.` · **413** arquivo muito grande · **404** `Este livro não tem capa.`
+
+---
+
 ## Ainda não implementado
 
-- Livros, exemplares e consulta do catálogo (RF08–RF11, RF17), empréstimos e devolução com confirmação (RF12, RF13, RF17, RF18), reservas e histórico (RF14–RF16).
+- Empréstimos e devolução com confirmação (RF12, RF13, RF18), reservas e histórico (RF14–RF16).
 
 ## Histórico do contrato
 
@@ -227,3 +317,4 @@ Erros: **409** `Já existe um registro com o nome "...".` (mesma mensagem que o 
 | 2026-11-17 | health, auth, perfis, usuários (versão inicial do backend) |
 | 2026-12-04 | **Contrato do app adotado**: respostas `sucesso`/`mensagem`; `GET /`; autocadastro público; login por e-mail/RA/CPF em `/api/v1/login`; 4 perfis padrão; usuário com e-mail, RA e CPF. Correções: token obrigatório, `empresa_id` só pelo token, ambiguidade de RA/CPF, telas por permissão |
 | 2026-12-04 | categorias, editoras e autores (RF05–RF07); autor com `nacionalidade` |
+| 2026-12-04 | livros (vários autores/categorias), exemplares, status RF17, capa com upload; consulta RF11 |

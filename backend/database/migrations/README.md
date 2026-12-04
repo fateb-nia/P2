@@ -17,3 +17,4 @@ docker exec -i biblioteca_db mysql -u devuser -pdevpassword biblioteca_nia < bac
 | 005 | 005_login_global.sql | login unico no sistema todo (login so com usuario e senha) |
 | 006 | 006_contrato_app.sql | contrato do app: email/RA/CPF, sai login, CNPJ unico, perfis padrao |
 | 007 | 007_autor_nacionalidade.sql | nacionalidade (opcional) do autor |
+| 008 | 008_livros_app.sql | varios autores/categorias por livro, campos do app, capa, ISBN unico, exemplar DANIFICADO + motivo |
