@@ -12,6 +12,7 @@ use App\Config\Database;
 use App\Core\HttpException;
 use App\Core\Response;
 use App\Core\Router;
+use App\Services\AuxiliarService;
 use App\Services\EmpresaService;
 use App\Services\PerfilService;
 use App\Services\UsuarioService;
@@ -172,5 +173,40 @@ $router->add('PATCH', '/api/v1/usuarios/{id}/status', function (array $p, array 
     $ctx->exigir(Permissoes::USUARIOS_GERENCIAR);
     Response::ok(['usuario' => (new UsuarioService($pdo()))->alterarStatus($ctx, (int) $p['id'], $body['ativo'] ?? null)]);
 });
+
+// --- RF05/RF06/RF07: categorias, editoras e autores --------------------------
+// Leitura: qualquer usuario logado (filtros do catalogo). Escrita: acervo.gerenciar.
+foreach (AuxiliarService::tipos() as $tipo) {
+    $router->add('GET', "/api/v1/{$tipo}", function () use ($logado, $pdo, $filtroAtivo, $tipo): void {
+        $busca = isset($_GET['busca']) ? (string) $_GET['busca'] : null;
+        Response::ok(['dados' => (new AuxiliarService($pdo(), $tipo))->listar($logado(), $filtroAtivo(), $busca)]);
+    });
+
+    $router->add('GET', "/api/v1/{$tipo}/{id}", function (array $p) use ($logado, $pdo, $tipo): void {
+        $s = new AuxiliarService($pdo(), $tipo);
+        Response::ok([$s->singular() => $s->buscar($logado(), (int) $p['id'])]);
+    });
+
+    $router->add('POST', "/api/v1/{$tipo}", function (array $p, array $body) use ($logado, $pdo, $tipo): void {
+        $ctx = $logado();
+        $ctx->exigir(Permissoes::ACERVO_GERENCIAR);
+        $s = new AuxiliarService($pdo(), $tipo);
+        Response::ok([$s->singular() => $s->criar($ctx, $body)], 201);
+    });
+
+    $router->add('PUT', "/api/v1/{$tipo}/{id}", function (array $p, array $body) use ($logado, $pdo, $tipo): void {
+        $ctx = $logado();
+        $ctx->exigir(Permissoes::ACERVO_GERENCIAR);
+        $s = new AuxiliarService($pdo(), $tipo);
+        Response::ok([$s->singular() => $s->atualizar($ctx, (int) $p['id'], $body)]);
+    });
+
+    $router->add('PATCH', "/api/v1/{$tipo}/{id}/status", function (array $p, array $body) use ($logado, $pdo, $tipo): void {
+        $ctx = $logado();
+        $ctx->exigir(Permissoes::ACERVO_GERENCIAR);
+        $s = new AuxiliarService($pdo(), $tipo);
+        Response::ok([$s->singular() => $s->alterarStatus($ctx, (int) $p['id'], $body['ativo'] ?? null)]);
+    });
+}
 
 $router->dispatch($method, $uri, $body);

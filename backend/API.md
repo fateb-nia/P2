@@ -187,9 +187,38 @@ Mesmo corpo do POST. **Substitui todos os campos** (campo omitido = apagado).
 
 ---
 
+## 4. Categorias, editoras e autores (RF05, RF06, RF07, RF10)
+
+As três seguem as mesmas regras e rotas. Troque `{tipo}` por `categorias`, `editoras` ou `autores`.
+
+- **Ler** (listar e buscar): qualquer usuário logado, porque o catálogo usa as listas como filtro.
+- **Criar, editar e inativar**: exige `acervo.gerenciar` (Admin, Gestor, Operador).
+- `nome` obrigatório, sem repetição na empresa. Maiúsculas e minúsculas não contam, e espaços extras são removidos. Tamanho máximo: categoria 100, editora 120, autor 150.
+- Autor tem também `nacionalidade` (opcional, até 80).
+- Nunca exclui: inativa. Inativo **não deve aparecer** para novos livros (use `?ativo=1` nas telas de cadastro de livro), mas continua nos livros antigos (RN05).
+- Registro de outra empresa → **404**.
+
+Objetos:
+```json
+{"id": 1, "nome": "Tecnologia", "ativo": true}
+{"id": 1, "nome": "Robert C. Martin", "nacionalidade": "Estados Unidos", "ativo": true}
+```
+
+| Rota | Resposta |
+|---|---|
+| `GET /api/v1/{tipo}?ativo=1&busca=texto` | `{"sucesso": true, "dados": [...]}`, ordenado por nome |
+| `GET /api/v1/{tipo}/{id}` | `{"sucesso": true, "categoria" \| "editora" \| "autor": {...}}` |
+| `POST /api/v1/{tipo}` `{"nome": "...", "nacionalidade": "..."}` | 201 com o registro |
+| `PUT /api/v1/{tipo}/{id}` (mesmo corpo) | 200 com o registro |
+| `PATCH /api/v1/{tipo}/{id}/status` `{"ativo": false}` | 200 com o registro |
+
+Erros: **409** `Já existe um registro com o nome "...".` (mesma mensagem que o app já usa) · **400** nome vazio ou longo demais · **403** sem `acervo.gerenciar` · **404**.
+
+---
+
 ## Ainda não implementado
 
-- Acervo (RF05–RF11), empréstimos e devolução com confirmação (RF12, RF13, RF17, RF18), reservas e histórico (RF14–RF16).
+- Livros, exemplares e consulta do catálogo (RF08–RF11, RF17), empréstimos e devolução com confirmação (RF12, RF13, RF17, RF18), reservas e histórico (RF14–RF16).
 
 ## Histórico do contrato
 
@@ -197,3 +226,4 @@ Mesmo corpo do POST. **Substitui todos os campos** (campo omitido = apagado).
 |---|---|
 | 2026-11-17 | health, auth, perfis, usuários (versão inicial do backend) |
 | 2026-12-04 | **Contrato do app adotado**: respostas `sucesso`/`mensagem`; `GET /`; autocadastro público; login por e-mail/RA/CPF em `/api/v1/login`; 4 perfis padrão; usuário com e-mail, RA e CPF. Correções: token obrigatório, `empresa_id` só pelo token, ambiguidade de RA/CPF, telas por permissão |
+| 2026-12-04 | categorias, editoras e autores (RF05–RF07); autor com `nacionalidade` |
