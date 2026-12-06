@@ -306,9 +306,73 @@ Erros: **400** `A capa deve ser uma imagem JPG, PNG ou WEBP.` (o tipo é conferi
 
 ---
 
+## 6. Empréstimos, devolução e renovação (RF12, RF13, RF18)
+
+Regras: prazo de **7 dias**; até **3 empréstimos** ao mesmo tempo por usuário (RN11); multa de **R$ 1,00 por dia** de atraso; no máximo **2 renovações seguidas** (RN13), cada uma soma 7 dias à data prevista. Datas no fuso `APP_TIMEZONE` (padrão `America/Sao_Paulo`), formato `AAAA-MM-DD HH:MM:SS`.
+
+### Objeto empréstimo
+```json
+{"id": 9, "status": "Aberto",
+ "livro": {"id": 1, "titulo": "Código Limpo"},
+ "exemplar": {"id": 4, "tombo": "A-4", "codigo_barras": null},
+ "usuario": {"id": 6, "nome": "Dora", "ra": "200", "email": "d@f.br"},
+ "data_emprestimo": "2026-12-06 15:15:36", "data_prevista_devolucao": "2026-12-13 15:15:36",
+ "data_solicitacao_devolucao": null, "data_real_devolucao": null,
+ "atrasado": false, "dias_atraso": 0, "multa": 0, "multa_paga": false,
+ "valor_ressarcimento": 0, "ressarcimento_pago": false, "motivo_ocorrencia": null,
+ "renovacoes": 0, "renovacoes_restantes": 2, "historico_renovacoes": []}
+```
+- `status`: `Aberto`, `Aguardando Confirmação`, `Devolvido`, `Perdido`, `Danificado`.
+- Em empréstimo aberto, `dias_atraso` e `multa` são uma **prévia** (calculada até hoje); o valor final é gravado na confirmação da devolução.
+- `historico_renovacoes`: `[{"data", "prevista_anterior", "prevista_nova"}]`.
+
+### GET /api/v1/emprestimos
+Quem tem `historico.empresa` ou `emprestimos.operar` vê todos da empresa; os demais veem só os próprios (RN18).
+Filtros: `situacao=abertos|aguardando|encerrados`, `atrasados=1`, `usuario_id`, `busca` (título, tombo, nome ou RA do usuário). Resposta: `{"sucesso": true, "dados": [...]}`.
+
+### GET /api/v1/emprestimos/{id}
+`{"sucesso": true, "emprestimo": {...}}`. Empréstimo de outra pessoa (sem permissão) ou de outra empresa → **404**.
+
+### POST /api/v1/emprestimos (RF12) · `emprestimos.operar`
+```json
+{"tombo": "A-4", "usuario": "200"}
+```
+- Exemplar: `exemplar_id`, `tombo` ou `codigo_barras`. Usuário: `usuario_id` ou `usuario` (e-mail, RA ou CPF).
+- **201** com o empréstimo. Se o usuário tinha reserva do livro, ela fica concluída.
+- **409**: usuário inativo (RN09) · exemplar inativo · livro inativo (RN07) · exemplar indisponível · exemplar separado para outra pessoa da fila (RN08/RN16) · limite de 3 (RN11) · CPF/RA ligado a mais de um cadastro.
+- **400**: exemplar ou usuário não informado. **404**: exemplar ou usuário não encontrado.
+
+### POST /api/v1/emprestimos/{id}/solicitar-devolucao (RF13, passo 1)
+Só quem pegou o livro. `Aberto` → `Aguardando Confirmação`, com `data_solicitacao_devolucao`. **A multa para de contar aqui.**
+- Operador tentando no empréstimo de outra pessoa → **409** (usar a confirmação no balcão). Outros → **404**.
+- Já solicitada ou encerrada → **409**.
+
+### POST /api/v1/emprestimos/{id}/confirmar-devolucao (RF13, passo 2) · `emprestimos.operar`
+Vale para `Aberto` (devolução direta no balcão) ou `Aguardando Confirmação`.
+```json
+{"situacao": "Devolvido", "multa_paga": true}
+{"situacao": "Perdido", "motivo": "Perdeu no ônibus", "valor_ressarcimento": 89.90, "ressarcimento_pago": false}
+```
+- `situacao`: `Devolvido` (padrão), `Perdido`, `Danificado`. Perdido/Danificado exigem `motivo`; `valor_ressarcimento` (0 a 100000) só vale nesses dois.
+- Multa = dias de atraso até a **solicitação** (ou até a confirmação, se não houve solicitação) × R$ 1,00.
+- Devolvido: o exemplar vai para o primeiro da fila de reserva (fica `Reservado` por 3 dias) ou volta a `Disponivel`. Perdido/Danificado: o exemplar muda para esse status, com o motivo.
+- Já encerrado → **409**. Erros de validação → **400**.
+
+### PATCH /api/v1/emprestimos/{id}/pagamento · `emprestimos.operar`
+`{"multa_paga": true}` e/ou `{"ressarcimento_pago": true}`. Sem multa ou sem valor a ressarcir → **409**; nenhum campo → **400**.
+
+### POST /api/v1/emprestimos/{id}/renovar (RF18)
+O próprio usuário ou o Operador. Sem corpo. Bloqueios (**409**), nesta ordem:
+1. devolução já solicitada; 2. empréstimo não está aberto; 3. usuário inativo; 4. já renovado 2 vezes seguidas (RN13); 5. empréstimo atrasado; 6. multa ou ressarcimento não pago (em qualquer empréstimo do usuário); 7. há reserva na fila para o livro.
+
+### Reservas vencidas (RN16)
+Reserva separada (`DISPONIVEL_RETIRADA`) não retirada em 3 dias expira; o exemplar passa ao próximo da fila. Isso é conferido antes de cada empréstimo e renovação e fica gravado mesmo que a operação seja recusada.
+
+---
+
 ## Ainda não implementado
 
-- Empréstimos e devolução com confirmação (RF12, RF13, RF18), reservas e histórico (RF14–RF16).
+- Reservas e histórico (RF14–RF16): a fila já é usada pelos empréstimos, mas ainda não há rotas para criar, listar e cancelar reservas.
 
 ## Histórico do contrato
 
@@ -318,3 +382,4 @@ Erros: **400** `A capa deve ser uma imagem JPG, PNG ou WEBP.` (o tipo é conferi
 | 2026-12-04 | **Contrato do app adotado**: respostas `sucesso`/`mensagem`; `GET /`; autocadastro público; login por e-mail/RA/CPF em `/api/v1/login`; 4 perfis padrão; usuário com e-mail, RA e CPF. Correções: token obrigatório, `empresa_id` só pelo token, ambiguidade de RA/CPF, telas por permissão |
 | 2026-12-04 | categorias, editoras e autores (RF05–RF07); autor com `nacionalidade` |
 | 2026-12-04 | livros (vários autores/categorias), exemplares, status RF17, capa com upload; consulta RF11 |
+| 2026-12-06 | empréstimos (RF12), devolução em 2 passos com multa até a solicitação e ressarcimento em perda/dano (RF13), renovação com bloqueios (RF18) |

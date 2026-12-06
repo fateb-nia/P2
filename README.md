@@ -74,6 +74,9 @@ Rode um comando por vez, na pasta onde ficam seus projetos (ex.: `C:\projetos`).
    ```
    docker exec -i biblioteca_db mysql -u devuser -pdevpassword biblioteca_nia < backend\database\migrations\008_livros_app.sql
    ```
+   ```
+   docker exec -i biblioteca_db mysql -u devuser -pdevpassword biblioteca_nia < backend\database\migrations\009_emprestimos.sql
+   ```
 
 7. Criar uma empresa de teste: pelo app (tela "Cadastre-se") ou pelo terminal (a senha é pedida, mínimo 6 caracteres)
    ```

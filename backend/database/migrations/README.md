@@ -18,3 +18,4 @@ docker exec -i biblioteca_db mysql -u devuser -pdevpassword biblioteca_nia < bac
 | 006 | 006_contrato_app.sql | contrato do app: email/RA/CPF, sai login, CNPJ unico, perfis padrao |
 | 007 | 007_autor_nacionalidade.sql | nacionalidade (opcional) do autor |
 | 008 | 008_livros_app.sql | varios autores/categorias por livro, campos do app, capa, ISBN unico, exemplar DANIFICADO + motivo |
+| 009 | 009_emprestimos.sql | devolucao em 2 passos, atraso calculado, ressarcimento, operadores, historico de renovacoes |

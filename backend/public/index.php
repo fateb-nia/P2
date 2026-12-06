@@ -15,6 +15,7 @@ use App\Core\Router;
 use App\Services\AuxiliarService;
 use App\Services\CapaStorage;
 use App\Services\EmpresaService;
+use App\Services\EmprestimoService;
 use App\Services\LivroService;
 use App\Services\PerfilService;
 use App\Services\UsuarioService;
@@ -312,6 +313,49 @@ $router->add('DELETE', '/api/v1/livros/{id}/capa', function (array $p) use ($log
     $livros->definirCapa($ctx, (int) $p['id'], null);
     (new CapaStorage())->remover($anterior);
     Response::semConteudo();
+});
+
+// --- RF12/RF13/RF18: emprestimos -------------------------------------------
+// Emprestar e confirmar devolucao: emprestimos.operar (balcao). Solicitar devolucao: o proprio usuario.
+// Renovar: o proprio usuario ou o Operador. Listar: os proprios, ou todos com historico.empresa (RN18).
+$router->add('GET', '/api/v1/emprestimos', function () use ($logado, $pdo, $inteiroGet): void {
+    $situacao = isset($_GET['situacao']) ? (string) $_GET['situacao'] : null;
+    Response::ok(['dados' => (new EmprestimoService($pdo()))->listar($logado(), [
+        'situacao' => in_array($situacao, ['abertos', 'encerrados', 'aguardando'], true) ? $situacao : null,
+        'atrasados' => in_array(strtolower((string) ($_GET['atrasados'] ?? '')), ['1', 'true'], true),
+        'usuario_id' => $inteiroGet('usuario_id'),
+        'busca' => isset($_GET['busca']) ? (string) $_GET['busca'] : null,
+    ])]);
+});
+
+$router->add('GET', '/api/v1/emprestimos/{id}', function (array $p) use ($logado, $pdo): void {
+    Response::ok(['emprestimo' => (new EmprestimoService($pdo()))->buscar($logado(), (int) $p['id'])]);
+});
+
+$router->add('POST', '/api/v1/emprestimos', function (array $p, array $body) use ($logado, $pdo): void {
+    $ctx = $logado();
+    $ctx->exigir(Permissoes::EMPRESTIMOS_OPERAR);
+    Response::ok(['emprestimo' => (new EmprestimoService($pdo()))->emprestar($ctx, $body)], 201);
+});
+
+$router->add('POST', '/api/v1/emprestimos/{id}/solicitar-devolucao', function (array $p) use ($logado, $pdo): void {
+    Response::ok(['emprestimo' => (new EmprestimoService($pdo()))->solicitarDevolucao($logado(), (int) $p['id'])]);
+});
+
+$router->add('POST', '/api/v1/emprestimos/{id}/confirmar-devolucao', function (array $p, array $body) use ($logado, $pdo): void {
+    $ctx = $logado();
+    $ctx->exigir(Permissoes::EMPRESTIMOS_OPERAR);
+    Response::ok(['emprestimo' => (new EmprestimoService($pdo()))->confirmarDevolucao($ctx, (int) $p['id'], $body)]);
+});
+
+$router->add('POST', '/api/v1/emprestimos/{id}/renovar', function (array $p) use ($logado, $pdo): void {
+    Response::ok(['emprestimo' => (new EmprestimoService($pdo()))->renovar($logado(), (int) $p['id'])]);
+});
+
+$router->add('PATCH', '/api/v1/emprestimos/{id}/pagamento', function (array $p, array $body) use ($logado, $pdo): void {
+    $ctx = $logado();
+    $ctx->exigir(Permissoes::EMPRESTIMOS_OPERAR);
+    Response::ok(['emprestimo' => (new EmprestimoService($pdo()))->registrarPagamento($ctx, (int) $p['id'], $body)]);
 });
 
 $router->dispatch($method, $uri, $body);

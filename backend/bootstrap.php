@@ -16,3 +16,6 @@ if (!is_file($autoload)) {
     exit(1);
 }
 require $autoload;
+
+// Datas de emprestimo, prazo e multa no fuso da biblioteca (padrao: Brasilia).
+date_default_timezone_set(getenv('APP_TIMEZONE') ?: 'America/Sao_Paulo');
