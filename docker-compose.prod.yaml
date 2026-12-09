@@ -1,0 +1,71 @@
+# Producao (servidor com dominio). Uso: docker compose -f docker-compose.prod.yaml up -d --build
+# Antes da primeira vez: README, secao "Producao". Precisa de DOMINIO e EMAIL_CERTIFICADO no .env.
+name: biblioteca-prod
+
+services:
+  db:
+    image: mysql:8.0
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${DB_NAME}
+      MYSQL_USER: ${DB_USER}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+    # Sem "ports": o banco so e acessivel pela rede interna do Docker.
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u$$MYSQL_USER -p$$MYSQL_PASSWORD --silent"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      target: prod
+    restart: always
+    env_file: .env
+    environment:
+      APP_DEBUG: "false"
+    volumes:
+      - capas:/var/www/html/storage   # capas dos livros (backup junto com o banco)
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    image: nginx:1.27-alpine
+    restart: always
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMINIO: ${DOMINIO:?defina DOMINIO no .env}
+      NGINX_ENVSUBST_FILTER: DOMINIO
+    volumes:
+      - ./backend/public:/var/www/html/public:ro
+      - ./docker/nginx/prod.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./docker/nginx/api.inc:/etc/nginx/snippets/api.inc:ro
+      - certs:/etc/letsencrypt:ro
+      - certbot_www:/var/www/certbot:ro
+    # Recarrega a cada 6 h para pegar o certificado renovado pelo certbot.
+    command: /bin/sh -c 'while :; do sleep 6h; nginx -s reload; done & exec /docker-entrypoint.sh nginx -g "daemon off;"'
+    depends_on:
+      - api
+
+  # Renova o certificado (Let's Encrypt) automaticamente; confere 2 vezes por dia.
+  certbot:
+    image: certbot/certbot:latest
+    restart: always
+    volumes:
+      - certs:/etc/letsencrypt
+      - certbot_www:/var/www/certbot
+    entrypoint: /bin/sh -c 'trap exit TERM; while :; do certbot renew --webroot -w /var/www/certbot --quiet; sleep 12h & wait $${!}; done'
+
+volumes:
+  db_data:
+  capas:
+  certs:
+  certbot_www:

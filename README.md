@@ -2,6 +2,8 @@
 
 Aplicativo Flutter (pasta `mobile/`) + API REST em PHP 8.1 (pasta `backend/`) + MySQL 8, rodando em Docker.
 
+No Docker: `db` (MySQL), `api` (PHP-FPM) e `web` (nginx, que recebe as requisições na porta 8080). Em produção o nginx atende em HTTPS com certificado Let's Encrypt (seção **Produção**).
+
 - Contrato da API: [`backend/API.md`](backend/API.md)
 - Migrations do banco: [`backend/database/migrations/README.md`](backend/database/migrations/README.md)
 
@@ -120,10 +122,32 @@ Erro `Duplicate column name` numa migration = ela já estava aplicada; pode segu
 | Ligar o ambiente | `docker compose up -d` |
 | Desligar (mantém os dados) | `docker compose stop` |
 | Ver logs da API | `docker compose logs -f api` |
+| Ver logs do nginx | `docker compose logs -f web` |
 | Capas dos livros | ficam em `backend/storage/capas` (fora do Git) |
 | Entrar no MySQL | `docker exec -it biblioteca_db mysql -u devuser -pdevpassword biblioteca_nia` |
 
 App Flutter no emulador Android: a API fica em `http://10.0.2.2:8080` (o emulador não enxerga `localhost` da máquina).
+
+## Produção (servidor com domínio)
+
+Arquivo próprio: `docker-compose.prod.yaml`. Diferenças para o desenvolvimento: HTTPS obrigatório (RNF04) com certificado gratuito do Let's Encrypt renovado sozinho, HTTP redirecionado para HTTPS, banco **sem** porta aberta, código e dependências dentro da imagem (sem volume), capas num volume próprio.
+
+Pré-requisitos no servidor (Linux): Docker com o plugin compose, portas **80 e 443** liberadas, e o domínio (ex.: `api.biblioteca.exemplo.com.br`) com registro DNS tipo **A** apontando para o IP do servidor.
+
+1. Clonar o repositório e criar o `.env` a partir do `.env.example`, com **senhas novas** (nunca as de desenvolvimento), `JWT_SECRET` novo, `DOMINIO` e `EMAIL_CERTIFICADO` preenchidos.
+2. Emitir o certificado pela primeira vez (o nginx ainda não está no ar):
+   ```
+   docker compose -f docker-compose.prod.yaml run --rm -p 80:80 --entrypoint certbot certbot certonly --standalone -d SEU_DOMINIO -m SEU_EMAIL --agree-tos --no-eff-email
+   ```
+3. Subir tudo:
+   ```
+   docker compose -f docker-compose.prod.yaml up -d --build
+   ```
+4. Criar as tabelas: `schema.sql` e as migrations em ordem, como no passo 6 da instalação, trocando `docker exec -i biblioteca_db` por `docker compose -f docker-compose.prod.yaml exec -T db` e usando o usuário e a senha do `.env` de produção.
+5. Testar: `https://SEU_DOMINIO/api/v1/health`. No app, trocar a URL base para `https://SEU_DOMINIO`.
+
+Renovação: o serviço `certbot` confere o certificado 2 vezes por dia e o nginx recarrega a cada 6 horas; não há nada a fazer.
+Atualizar a versão: `git pull` e de novo o passo 3. Backup: volume do banco (`db_data`) **e** volume das capas (`capas`).
 
 ## Fluxo de trabalho no Git
 
