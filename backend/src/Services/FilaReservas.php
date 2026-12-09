@@ -43,6 +43,10 @@ final class FilaReservas
             if ($r['exemplar_alocado_id'] !== null) {
                 $this->liberarExemplar($ctx, (int) $r['exemplar_alocado_id'], (int) $r['livro_id']);
             }
+            // Automatica (prazo de retirada vencido): o usuario registrado e quem disparou a verificacao.
+            (new Auditoria($this->pdo))->registrar($ctx, 'reserva.expirar', 'reserva', (int) $r['id'], [
+                'automatica' => true, 'exemplar_id' => $r['exemplar_alocado_id'] !== null ? (int) $r['exemplar_alocado_id'] : null,
+            ]);
         }
     }
 

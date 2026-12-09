@@ -92,18 +92,24 @@ final class AuxiliarService
         }
         $sql = 'INSERT INTO ' . $this->cfg['tabela'] . ' (' . implode(', ', $colunas) . ')
                 VALUES (' . implode(', ', array_map(fn ($c) => ':' . $c, $colunas)) . ')';
-        try {
-            $this->pdo->prepare($sql)->execute($valores);
-        } catch (PDOException $e) {
-            throw $this->traduzirDuplicado($e, $d['nome']);
-        }
-        return $this->buscar($ctx, (int) $this->pdo->lastInsertId());
+        $aud = new Auditoria($this->pdo);
+        $id = $aud->emTransacao(function () use ($ctx, $aud, $sql, $valores, $d): int {
+            try {
+                $this->pdo->prepare($sql)->execute($valores);
+            } catch (PDOException $e) {
+                throw $this->traduzirDuplicado($e, $d['nome']);
+            }
+            $id = (int) $this->pdo->lastInsertId();
+            $aud->registrar($ctx, $this->cfg['singular'] . '.criar', $this->cfg['singular'], $id, $d);
+            return $id;
+        });
+        return $this->buscar($ctx, $id);
     }
 
     /** @return array<string, mixed> */
     public function atualizar(Contexto $ctx, int $id, array $dados): array
     {
-        $this->buscar($ctx, $id);
+        $atual = $this->buscar($ctx, $id);
         $d = $this->validar($dados);
         $sets = ['nome = :nome'];
         $valores = [':nome' => $d['nome'], ':id' => $id, ':empresa' => $ctx->empresaId];
@@ -112,11 +118,16 @@ final class AuxiliarService
             $valores[':' . $campo] = $d[$campo];
         }
         $sql = 'UPDATE ' . $this->cfg['tabela'] . ' SET ' . implode(', ', $sets) . ' WHERE id = :id AND empresa_id = :empresa';
-        try {
-            $this->pdo->prepare($sql)->execute($valores);
-        } catch (PDOException $e) {
-            throw $this->traduzirDuplicado($e, $d['nome']);
-        }
+        $aud = new Auditoria($this->pdo);
+        $aud->emTransacao(function () use ($ctx, $aud, $id, $sql, $valores, $d, $atual): void {
+            try {
+                $this->pdo->prepare($sql)->execute($valores);
+            } catch (PDOException $e) {
+                throw $this->traduzirDuplicado($e, $d['nome']);
+            }
+            $aud->registrar($ctx, $this->cfg['singular'] . '.alterar', $this->cfg['singular'], $id,
+                Auditoria::mudancas($atual, $d, array_keys($d)));
+        });
         return $this->buscar($ctx, $id);
     }
 
@@ -127,8 +138,13 @@ final class AuxiliarService
             throw new ValidacaoException('Informe "ativo" como true ou false.');
         }
         $this->buscar($ctx, $id);
-        $stmt = $this->pdo->prepare('UPDATE ' . $this->cfg['tabela'] . ' SET ativo = :ativo WHERE id = :id AND empresa_id = :empresa');
-        $stmt->execute([':ativo' => $ativo ? 1 : 0, ':id' => $id, ':empresa' => $ctx->empresaId]);
+        $aud = new Auditoria($this->pdo);
+        $aud->emTransacao(function () use ($ctx, $aud, $id, $ativo): void {
+            $stmt = $this->pdo->prepare('UPDATE ' . $this->cfg['tabela'] . ' SET ativo = :ativo WHERE id = :id AND empresa_id = :empresa');
+            $stmt->execute([':ativo' => $ativo ? 1 : 0, ':id' => $id, ':empresa' => $ctx->empresaId]);
+            $s = $this->cfg['singular'];
+            $aud->registrar($ctx, $s . ($ativo ? '.ativar' : '.inativar'), $s, $id);
+        });
         return $this->buscar($ctx, $id);
     }
 

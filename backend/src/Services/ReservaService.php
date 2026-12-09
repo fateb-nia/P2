@@ -168,6 +168,9 @@ final class ReservaService
                 ':data' => FilaReservas::agora(),
             ]); // RN15: entra no fim da fila
             $id = (int) $this->pdo->lastInsertId();
+            (new Auditoria($this->pdo))->registrar($ctx, 'reserva.criar', 'reserva', $id, [
+                'livro_id' => $livroId, 'usuario_id' => $usuarioId,
+            ]);
             $this->pdo->commit();
         } catch (Throwable $e) {
             $this->pdo->rollBack();
@@ -201,6 +204,9 @@ final class ReservaService
             if ($r['status'] === 'DISPONIVEL_RETIRADA' && $r['exemplar_alocado_id'] !== null) {
                 $this->fila->liberarExemplar($ctx, (int) $r['exemplar_alocado_id'], (int) $r['livro_id']);
             }
+            (new Auditoria($this->pdo))->registrar($ctx, 'reserva.cancelar', 'reserva', $id, [
+                'usuario_id' => (int) $r['usuario_id'], 'situacao_anterior' => self::STATUS_APP[$r['status']],
+            ]);
             $this->pdo->commit();
         } catch (Throwable $e) {
             $this->pdo->rollBack();

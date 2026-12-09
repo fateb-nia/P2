@@ -66,21 +66,26 @@ final class PerfilService
     {
         [$nome, $permissoes] = $this->validar($ctx, $dados);
 
-        try {
-            $stmt = $this->pdo->prepare(
-                'INSERT INTO perfis (empresa_id, nome, permissoes, sistema, ativo)
-                 VALUES (:empresa, :nome, :permissoes, 0, 1)'
-            );
-            $stmt->execute([
-                ':empresa' => $ctx->empresaId,
-                ':nome' => $nome,
-                ':permissoes' => json_encode($permissoes),
-            ]);
-        } catch (PDOException $e) {
-            throw self::traduzirDuplicado($e, $nome);
-        }
+        $id = (new Auditoria($this->pdo))->emTransacao(function () use ($ctx, $nome, $permissoes): int {
+            try {
+                $stmt = $this->pdo->prepare(
+                    'INSERT INTO perfis (empresa_id, nome, permissoes, sistema, ativo)
+                     VALUES (:empresa, :nome, :permissoes, 0, 1)'
+                );
+                $stmt->execute([
+                    ':empresa' => $ctx->empresaId,
+                    ':nome' => $nome,
+                    ':permissoes' => json_encode($permissoes),
+                ]);
+            } catch (PDOException $e) {
+                throw self::traduzirDuplicado($e, $nome);
+            }
+            $id = (int) $this->pdo->lastInsertId();
+            (new Auditoria($this->pdo))->registrar($ctx, 'perfil.criar', 'perfil', $id, ['nome' => $nome, 'permissoes' => $permissoes]);
+            return $id;
+        });
 
-        return $this->buscar($ctx, (int) $this->pdo->lastInsertId());
+        return $this->buscar($ctx, $id);
     }
 
     /** @return array<string, mixed> */
@@ -90,20 +95,28 @@ final class PerfilService
         $this->exigirEditavel($ctx, $atual);
         [$nome, $permissoes] = $this->validar($ctx, $dados);
 
-        try {
-            $stmt = $this->pdo->prepare(
-                'UPDATE perfis SET nome = :nome, permissoes = :permissoes
-                  WHERE id = :id AND empresa_id = :empresa'
-            );
-            $stmt->execute([
-                ':nome' => $nome,
-                ':permissoes' => json_encode($permissoes),
-                ':id' => $id,
-                ':empresa' => $ctx->empresaId,
-            ]);
-        } catch (PDOException $e) {
-            throw self::traduzirDuplicado($e, $nome);
-        }
+        (new Auditoria($this->pdo))->emTransacao(function () use ($ctx, $id, $nome, $permissoes, $atual): void {
+            try {
+                $stmt = $this->pdo->prepare(
+                    'UPDATE perfis SET nome = :nome, permissoes = :permissoes
+                      WHERE id = :id AND empresa_id = :empresa'
+                );
+                $stmt->execute([
+                    ':nome' => $nome,
+                    ':permissoes' => json_encode($permissoes),
+                    ':id' => $id,
+                    ':empresa' => $ctx->empresaId,
+                ]);
+            } catch (PDOException $e) {
+                throw self::traduzirDuplicado($e, $nome);
+            }
+            // Troca de permissoes: grava o antes e o depois completos.
+            (new Auditoria($this->pdo))->registrar($ctx, 'perfil.alterar', 'perfil', $id, Auditoria::mudancas(
+                $atual,
+                ['nome' => $nome, 'permissoes' => $permissoes],
+                ['nome', 'permissoes']
+            ));
+        });
 
         return $this->buscar($ctx, $id);
     }
@@ -134,6 +147,7 @@ final class PerfilService
 
             $stmt = $this->pdo->prepare('UPDATE perfis SET ativo = :ativo WHERE id = :id AND empresa_id = :empresa');
             $stmt->execute([':ativo' => $ativo ? 1 : 0, ':id' => $id, ':empresa' => $ctx->empresaId]);
+            (new Auditoria($this->pdo))->registrar($ctx, $ativo ? 'perfil.ativar' : 'perfil.inativar', 'perfil', $id);
             $this->pdo->commit();
         } catch (\Throwable $e) {
             $this->pdo->rollBack();

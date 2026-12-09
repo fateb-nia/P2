@@ -184,6 +184,10 @@ final class EmprestimoService
 
             $this->concluirReservasDoUsuario($ctx, $usuarioId, $livroId, $exemplarId);
 
+            (new Auditoria($this->pdo))->registrar($ctx, 'emprestimo.criar', 'emprestimo', $emprestimoId, [
+                'usuario_id' => $usuarioId, 'exemplar_id' => $exemplarId, 'livro_id' => $livroId,
+                'prevista' => $prevista->format('Y-m-d H:i:s'),
+            ]);
             $this->pdo->commit();
         } catch (Throwable $ex) {
             $this->pdo->rollBack();
@@ -216,6 +220,7 @@ final class EmprestimoService
                 "UPDATE emprestimos SET status = 'AGUARDANDO_CONFIRMACAO', data_solicitacao_devolucao = :agora
                   WHERE id = :id AND empresa_id = :empresa"
             )->execute([':agora' => FilaReservas::agora(), ':id' => $id, ':empresa' => $ctx->empresaId]);
+            (new Auditoria($this->pdo))->registrar($ctx, 'emprestimo.solicitar_devolucao', 'emprestimo', $id);
             $this->pdo->commit();
         } catch (Throwable $ex) {
             $this->pdo->rollBack();
@@ -303,6 +308,11 @@ final class EmprestimoService
                 $this->pdo->prepare('UPDATE exemplares SET status = :status, motivo = :motivo WHERE id = :id AND empresa_id = :empresa')
                     ->execute([':status' => $final, ':motivo' => $motivo, ':id' => $exemplarId, ':empresa' => $ctx->empresaId]);
             }
+            (new Auditoria($this->pdo))->registrar($ctx, 'emprestimo.devolver', 'emprestimo', $id, [
+                'situacao' => self::STATUS_APP[$final], 'exemplar_id' => $exemplarId, 'dias_atraso' => $dias,
+                'multa' => $multa, 'multa_paga' => $multa > 0 && $multaPaga,
+                'valor_ressarcimento' => (float) $ressarcimento, 'motivo' => $motivo !== '' ? $motivo : null,
+            ]);
             $this->pdo->commit();
         } catch (Throwable $ex) {
             $this->pdo->rollBack();
@@ -338,7 +348,11 @@ final class EmprestimoService
         foreach ($campos as $c => $v) {
             $args[':' . $c] = $v;
         }
-        $this->pdo->prepare("UPDATE emprestimos SET {$sets} WHERE id = :id AND empresa_id = :empresa")->execute($args);
+        $aud = new Auditoria($this->pdo);
+        $aud->emTransacao(function () use ($ctx, $aud, $id, $sets, $args, $campos): void {
+            $this->pdo->prepare("UPDATE emprestimos SET {$sets} WHERE id = :id AND empresa_id = :empresa")->execute($args);
+            $aud->registrar($ctx, 'emprestimo.pagamento', 'emprestimo', $id, array_map(fn ($v) => $v === 1, $campos));
+        });
         return $this->buscar($ctx, $id);
     }
 
@@ -409,6 +423,9 @@ final class EmprestimoService
                 ':anterior' => $anterior->format('Y-m-d H:i:s'),
                 ':nova' => $nova->format('Y-m-d H:i:s'),
             ]); // RF18 item 5
+            (new Auditoria($this->pdo))->registrar($ctx, 'emprestimo.renovar', 'emprestimo', $id, [
+                'prevista_anterior' => $anterior->format('Y-m-d H:i:s'), 'prevista_nova' => $nova->format('Y-m-d H:i:s'),
+            ]);
             $this->pdo->commit();
         } catch (Throwable $ex) {
             $this->pdo->rollBack();

@@ -10,8 +10,10 @@ use App\Auth\Permissoes;
 use App\Auth\TokenService;
 use App\Config\Database;
 use App\Core\HttpException;
+use App\Core\ValidacaoException;
 use App\Core\Response;
 use App\Core\Router;
+use App\Services\Auditoria;
 use App\Services\AuxiliarService;
 use App\Services\CapaStorage;
 use App\Services\EmpresaService;
@@ -416,6 +418,33 @@ $router->add('POST', '/api/v1/reservas', function (array $p, array $body) use ($
 
 $router->add('POST', '/api/v1/reservas/{id}/cancelar', function (array $p) use ($logado, $pdo): void {
     Response::ok(['reserva' => (new ReservaService($pdo()))->cancelar($logado(), (int) $p['id'])]);
+});
+
+// --- Auditoria (TAP, objetivo 13): so consulta; quem grava sao os servicos ---------------------------
+$router->add('GET', '/api/v1/auditoria', function () use ($logado, $pdo, $inteiroGet): void {
+    $ctx = $logado();
+    $ctx->exigir(Permissoes::AUDITORIA_VER);
+    $data = function (string $k): ?string {
+        if (!isset($_GET[$k]) || $_GET[$k] === '') {
+            return null;
+        }
+        $v = (string) $_GET[$k];
+        $d = DateTimeImmutable::createFromFormat('!Y-m-d', $v);
+        if ($d === false || $d->format('Y-m-d') !== $v) {
+            throw new ValidacaoException("{$k} deve estar no formato AAAA-MM-DD.");
+        }
+        return $v;
+    };
+    $texto = fn (string $k): ?string => isset($_GET[$k]) && trim((string) $_GET[$k]) !== '' ? trim((string) $_GET[$k]) : null;
+    Response::ok((new Auditoria($pdo()))->listar($ctx, [
+        'de' => $data('de'),
+        'ate' => $data('ate'),
+        'usuario_id' => $inteiroGet('usuario_id'),
+        'acao' => $texto('acao'),
+        'entidade' => $texto('entidade'),
+        'entidade_id' => $inteiroGet('entidade_id'),
+        'pagina' => $inteiroGet('pagina') ?? 1,
+    ]));
 });
 
 $router->dispatch($method, $uri, $body);

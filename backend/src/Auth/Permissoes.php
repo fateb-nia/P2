@@ -19,6 +19,7 @@ final class Permissoes
     public const EMPRESTIMOS_OPERAR = 'emprestimos.operar';
     public const RESERVAS_GERENCIAR = 'reservas.gerenciar';
     public const HISTORICO_EMPRESA = 'historico.empresa';
+    public const AUDITORIA_VER = 'auditoria.ver';
 
     /** @return array<string, string> codigo => descricao */
     public static function catalogo(): array
@@ -30,6 +31,7 @@ final class Permissoes
             self::EMPRESTIMOS_OPERAR => 'Emprestar, devolver e renovar no balcão',
             self::RESERVAS_GERENCIAR => 'Cancelar reservas de qualquer usuário',
             self::HISTORICO_EMPRESA => 'Ver o histórico de toda a empresa',
+            self::AUDITORIA_VER => 'Consultar a auditoria (quem fez o quê e quando)',
         ];
     }
 

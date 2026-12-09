@@ -168,6 +168,7 @@ final class PedidoService
                 ':data' => FilaReservas::agora(),
             ]);
             $id = (int) $this->pdo->lastInsertId();
+            (new Auditoria($this->pdo))->registrar($ctx, 'pedido.criar', 'pedido', $id, ['livro_id' => $livroId]);
             $this->pdo->commit();
         } catch (Throwable $e) {
             $this->pdo->rollBack();
@@ -226,6 +227,7 @@ final class PedidoService
                 if ($u->rowCount() !== 1) {
                     throw new ConflitoException('Este pedido já foi decidido.');
                 }
+                (new Auditoria($this->pdo))->registrar($ctx, 'pedido.aprovar', 'pedido', $id, ['emprestimo_id' => $emprestimoId]);
             }
         );
         return ['pedido' => $this->buscar($ctx, $id), 'emprestimo' => $emprestimo];
@@ -275,6 +277,13 @@ final class PedidoService
                 ':id' => $id,
                 ':empresa' => $ctx->empresaId,
             ]);
+            (new Auditoria($this->pdo))->registrar(
+                $ctx,
+                $status === 'RECUSADO' ? 'pedido.recusar' : 'pedido.cancelar',
+                'pedido',
+                $id,
+                $motivo !== null ? ['motivo' => $motivo] : []
+            );
             $this->pdo->commit();
         } catch (Throwable $e) {
             $this->pdo->rollBack();

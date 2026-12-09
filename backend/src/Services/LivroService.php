@@ -134,6 +134,9 @@ final class LivroService
             foreach ($tombos as $t) {
                 $this->inserirExemplar($ctx, $livroId, $t, null);
             }
+            (new Auditoria($this->pdo))->registrar($ctx, 'livro.criar', 'livro', $livroId, [
+                'titulo' => $d['titulo'], 'isbn' => $d['isbn'], 'tombos' => $tombos,
+            ]);
             $this->pdo->commit();
         } catch (Throwable $e) {
             $this->pdo->rollBack();
@@ -151,6 +154,7 @@ final class LivroService
     {
         $this->linhaLivro($ctx, $id);
         $d = $this->validarLivro($ctx, $dados, $id);
+        $antes = $this->buscar($ctx, $id);
 
         $this->pdo->beginTransaction();
         try {
@@ -165,6 +169,11 @@ final class LivroService
             $this->pdo->prepare('DELETE FROM livro_categorias WHERE livro_id = :id AND empresa_id = :empresa')
                 ->execute([':id' => $id, ':empresa' => $ctx->empresaId]);
             $this->gravarVinculos($ctx, $id, $d['autor_ids'], $d['categoria_ids']);
+            (new Auditoria($this->pdo))->registrar($ctx, 'livro.alterar', 'livro', $id, Auditoria::mudancas(
+                $antes,
+                $this->buscar($ctx, $id),
+                ['titulo', 'isbn', 'ano', 'editora_id', 'autor_ids', 'categoria_ids', 'nacionalidade', 'localizacao', 'sinopse']
+            ));
             $this->pdo->commit();
         } catch (Throwable $e) {
             $this->pdo->rollBack();
@@ -192,8 +201,12 @@ final class LivroService
                 );
             }
         }
-        $this->pdo->prepare('UPDATE livros SET ativo = :ativo WHERE id = :id AND empresa_id = :empresa')
-            ->execute([':ativo' => $ativo ? 1 : 0, ':id' => $id, ':empresa' => $ctx->empresaId]);
+        $aud = new Auditoria($this->pdo);
+        $aud->emTransacao(function () use ($ctx, $aud, $id, $ativo): void {
+            $this->pdo->prepare('UPDATE livros SET ativo = :ativo WHERE id = :id AND empresa_id = :empresa')
+                ->execute([':ativo' => $ativo ? 1 : 0, ':id' => $id, ':empresa' => $ctx->empresaId]);
+            $aud->registrar($ctx, $ativo ? 'livro.ativar' : 'livro.inativar', 'livro', $id);
+        });
         return $this->buscar($ctx, $id);
     }
 
@@ -213,8 +226,15 @@ final class LivroService
         $barras = $this->normalizarBarras($dados['codigo_barras'] ?? null);
         $this->validarTombo($tombo);
 
+        $aud = new Auditoria($this->pdo);
         try {
-            $exemplarId = $this->inserirExemplar($ctx, $livroId, $tombo, $barras);
+            $exemplarId = $aud->emTransacao(function () use ($ctx, $aud, $livroId, $tombo, $barras): int {
+                $exemplarId = $this->inserirExemplar($ctx, $livroId, $tombo, $barras);
+                $aud->registrar($ctx, 'exemplar.criar', 'exemplar', $exemplarId, [
+                    'livro_id' => $livroId, 'tombo' => $tombo, 'codigo_barras' => $barras,
+                ]);
+                return $exemplarId;
+            });
         } catch (Throwable $e) {
             throw $this->traduzirDuplicado($e, null);
         }
@@ -227,13 +247,21 @@ final class LivroService
      */
     public function atualizarExemplar(Contexto $ctx, int $id, array $dados): array
     {
-        $this->linhaExemplar($ctx, $id);
+        $antes = $this->linhaExemplar($ctx, $id);
         $tombo = strtoupper(trim((string) ($dados['tombo'] ?? '')));
         $barras = $this->normalizarBarras($dados['codigo_barras'] ?? null);
         $this->validarTombo($tombo);
+        $aud = new Auditoria($this->pdo);
         try {
-            $this->pdo->prepare('UPDATE exemplares SET tombo = :tombo, codigo_barras = :barras WHERE id = :id AND empresa_id = :empresa')
-                ->execute([':tombo' => $tombo, ':barras' => $barras, ':id' => $id, ':empresa' => $ctx->empresaId]);
+            $aud->emTransacao(function () use ($ctx, $aud, $id, $tombo, $barras, $antes): void {
+                $this->pdo->prepare('UPDATE exemplares SET tombo = :tombo, codigo_barras = :barras WHERE id = :id AND empresa_id = :empresa')
+                    ->execute([':tombo' => $tombo, ':barras' => $barras, ':id' => $id, ':empresa' => $ctx->empresaId]);
+                $aud->registrar($ctx, 'exemplar.alterar', 'exemplar', $id, Auditoria::mudancas(
+                    $antes,
+                    ['tombo' => $tombo, 'codigo_barras' => $barras],
+                    ['tombo', 'codigo_barras']
+                ));
+            });
         } catch (Throwable $e) {
             throw $this->traduzirDuplicado($e, null);
         }
@@ -272,13 +300,21 @@ final class LivroService
             'Não é possível alterar manualmente um exemplar ' . strtolower(self::STATUS[$atual['status']] ?? '') . ' ou com empréstimo em aberto.'
         );
 
-        $this->pdo->prepare('UPDATE exemplares SET status = :status, motivo = :motivo WHERE id = :id AND empresa_id = :empresa')
-            ->execute([
-                ':status' => $alvo,
-                ':motivo' => in_array($alvo, self::STATUS_COM_MOTIVO, true) ? $motivo : null,
-                ':id' => $id,
-                ':empresa' => $ctx->empresaId,
+        $aud = new Auditoria($this->pdo);
+        $aud->emTransacao(function () use ($ctx, $aud, $id, $alvo, $motivo, $atual): void {
+            $this->pdo->prepare('UPDATE exemplares SET status = :status, motivo = :motivo WHERE id = :id AND empresa_id = :empresa')
+                ->execute([
+                    ':status' => $alvo,
+                    ':motivo' => in_array($alvo, self::STATUS_COM_MOTIVO, true) ? $motivo : null,
+                    ':id' => $id,
+                    ':empresa' => $ctx->empresaId,
+                ]);
+            $aud->registrar($ctx, 'exemplar.status', 'exemplar', $id, [
+                'de' => self::STATUS[$atual['status']] ?? $atual['status'],
+                'para' => self::STATUS[$alvo],
+                'motivo' => $motivo !== '' ? $motivo : null,
             ]);
+        });
         return $this->buscarExemplar($ctx, $id);
     }
 
@@ -295,8 +331,12 @@ final class LivroService
         if (!$ativo) {
             $this->exigirSemFluxo($ctx, $atual, 'Exemplar emprestado, reservado ou com empréstimo em aberto não pode ser inativado.');
         }
-        $this->pdo->prepare('UPDATE exemplares SET ativo = :ativo WHERE id = :id AND empresa_id = :empresa')
-            ->execute([':ativo' => $ativo ? 1 : 0, ':id' => $id, ':empresa' => $ctx->empresaId]);
+        $aud = new Auditoria($this->pdo);
+        $aud->emTransacao(function () use ($ctx, $aud, $id, $ativo): void {
+            $this->pdo->prepare('UPDATE exemplares SET ativo = :ativo WHERE id = :id AND empresa_id = :empresa')
+                ->execute([':ativo' => $ativo ? 1 : 0, ':id' => $id, ':empresa' => $ctx->empresaId]);
+            $aud->registrar($ctx, $ativo ? 'exemplar.ativar' : 'exemplar.inativar', 'exemplar', $id);
+        });
         return $this->buscarExemplar($ctx, $id);
     }
 
@@ -316,8 +356,12 @@ final class LivroService
 
     public function definirCapa(Contexto $ctx, int $livroId, ?string $arquivo): void
     {
-        $this->pdo->prepare('UPDATE livros SET capa_arquivo = :arquivo WHERE id = :id AND empresa_id = :empresa')
-            ->execute([':arquivo' => $arquivo, ':id' => $livroId, ':empresa' => $ctx->empresaId]);
+        $aud = new Auditoria($this->pdo);
+        $aud->emTransacao(function () use ($ctx, $aud, $livroId, $arquivo): void {
+            $this->pdo->prepare('UPDATE livros SET capa_arquivo = :arquivo WHERE id = :id AND empresa_id = :empresa')
+                ->execute([':arquivo' => $arquivo, ':id' => $livroId, ':empresa' => $ctx->empresaId]);
+            $aud->registrar($ctx, 'livro.capa', 'livro', $livroId, ['capa' => $arquivo !== null ? 'enviada' : 'removida']);
+        });
     }
 
     // ---------------------------------------------------------------- internos

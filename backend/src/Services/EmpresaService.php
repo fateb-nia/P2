@@ -100,6 +100,9 @@ final class EmpresaService
             ]);
             $usuarioId = (int) $this->pdo->lastInsertId();
 
+            (new Auditoria($this->pdo))->registrarComo($empresaId, $usuarioId, 'empresa.criar', 'empresa', $empresaId, [
+                'nome' => $nome, 'cnpj' => $cnpj !== '' ? $cnpj : null, 'admin_id' => $usuarioId, 'admin_email' => $email,
+            ]);
             $this->pdo->commit();
         } catch (PDOException $e) {
             $this->pdo->rollBack();

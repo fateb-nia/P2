@@ -72,26 +72,34 @@ final class UsuarioService
     {
         $d = $this->validar($ctx, $dados, null);
 
-        try {
-            $stmt = $this->pdo->prepare(
-                'INSERT INTO usuarios (empresa_id, perfil_id, nome, email, ra, cpf, senha_hash, acesso_sistema, ativo)
-                 VALUES (:empresa, :perfil, :nome, :email, :ra, :cpf, :senha_hash, :acesso, 1)'
-            );
-            $stmt->execute([
-                ':empresa' => $ctx->empresaId,
-                ':perfil' => $d['perfil_id'],
-                ':nome' => $d['nome'],
-                ':email' => $d['email'],
-                ':ra' => $d['ra'],
-                ':cpf' => $d['cpf'],
-                ':senha_hash' => $d['senha'] !== null ? password_hash($d['senha'], PASSWORD_DEFAULT) : null,
-                ':acesso' => $d['acesso_sistema'] ? 1 : 0,
+        $id = (new Auditoria($this->pdo))->emTransacao(function () use ($ctx, $d): int {
+            try {
+                $stmt = $this->pdo->prepare(
+                    'INSERT INTO usuarios (empresa_id, perfil_id, nome, email, ra, cpf, senha_hash, acesso_sistema, ativo)
+                     VALUES (:empresa, :perfil, :nome, :email, :ra, :cpf, :senha_hash, :acesso, 1)'
+                );
+                $stmt->execute([
+                    ':empresa' => $ctx->empresaId,
+                    ':perfil' => $d['perfil_id'],
+                    ':nome' => $d['nome'],
+                    ':email' => $d['email'],
+                    ':ra' => $d['ra'],
+                    ':cpf' => $d['cpf'],
+                    ':senha_hash' => $d['senha'] !== null ? password_hash($d['senha'], PASSWORD_DEFAULT) : null,
+                    ':acesso' => $d['acesso_sistema'] ? 1 : 0,
+                ]);
+            } catch (PDOException $e) {
+                throw self::traduzirDuplicado($e);
+            }
+            $id = (int) $this->pdo->lastInsertId();
+            (new Auditoria($this->pdo))->registrar($ctx, 'usuario.criar', 'usuario', $id, [
+                'nome' => $d['nome'], 'email' => $d['email'], 'ra' => $d['ra'],
+                'perfil_id' => $d['perfil_id'], 'acesso_sistema' => $d['acesso_sistema'],
             ]);
-        } catch (PDOException $e) {
-            throw self::traduzirDuplicado($e);
-        }
+            return $id;
+        });
 
-        return $this->buscar($ctx, (int) $this->pdo->lastInsertId());
+        return $this->buscar($ctx, $id);
     }
 
     /**
@@ -136,11 +144,18 @@ final class UsuarioService
         }
         $sql .= ' WHERE id = :id AND empresa_id = :empresa';
 
-        try {
-            $this->pdo->prepare($sql)->execute($args);
-        } catch (PDOException $e) {
-            throw self::traduzirDuplicado($e);
-        }
+        (new Auditoria($this->pdo))->emTransacao(function () use ($ctx, $id, $sql, $args, $atual, $d): void {
+            try {
+                $this->pdo->prepare($sql)->execute($args);
+            } catch (PDOException $e) {
+                throw self::traduzirDuplicado($e);
+            }
+            $mudou = Auditoria::mudancas($atual, $d, ['nome', 'email', 'ra', 'cpf', 'perfil_id', 'acesso_sistema']);
+            if ($d['senha'] !== null && $d['acesso_sistema']) {
+                $mudou['senha'] = 'alterada'; // nunca o valor
+            }
+            (new Auditoria($this->pdo))->registrar($ctx, 'usuario.alterar', 'usuario', $id, $mudou);
+        });
 
         return $this->buscar($ctx, $id);
     }
@@ -160,8 +175,11 @@ final class UsuarioService
             throw new ConflitoException('O perfil deste usuário está inativo. Troque o perfil antes de reativá-lo.');
         }
 
-        $stmt = $this->pdo->prepare('UPDATE usuarios SET ativo = :ativo WHERE id = :id AND empresa_id = :empresa');
-        $stmt->execute([':ativo' => $ativo ? 1 : 0, ':id' => $id, ':empresa' => $ctx->empresaId]);
+        (new Auditoria($this->pdo))->emTransacao(function () use ($ctx, $id, $ativo): void {
+            $stmt = $this->pdo->prepare('UPDATE usuarios SET ativo = :ativo WHERE id = :id AND empresa_id = :empresa');
+            $stmt->execute([':ativo' => $ativo ? 1 : 0, ':id' => $id, ':empresa' => $ctx->empresaId]);
+            (new Auditoria($this->pdo))->registrar($ctx, $ativo ? 'usuario.ativar' : 'usuario.inativar', 'usuario', $id);
+        });
 
         return $this->buscar($ctx, $id);
     }

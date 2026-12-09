@@ -121,6 +121,7 @@ Toda empresa nasce com 4 perfis padrão. Admin é fixo; os outros três podem se
 | `emprestimos.operar` | balcão: emprestar, confirmar devolução, renovar |
 | `reservas.gerenciar` | cancelar reserva de qualquer usuário |
 | `historico.empresa` | histórico de toda a empresa |
+| `auditoria.ver` | consultar a auditoria (nenhum perfil padrão tem, só o Admin por ter `*`; a empresa pode dar a outro perfil) |
 
 Sem permissão própria (qualquer logado): catálogo, reservar, cancelar as próprias reservas, ver o próprio histórico.
 
@@ -431,9 +432,38 @@ O histórico é `GET /api/v1/emprestimos` (todas as situações, ou `situacao=en
 
 ---
 
+## 9. Auditoria (TAP, objetivo 13)
+
+Registra **quem fez o quê e quando** nas operações de circulação, cadastros e permissões (escopo decidido em 09/12/2026). Os registros são gravados pelo próprio backend, na mesma transação da operação: operação recusada ou desfeita não gera registro. Não existe rota para alterar ou apagar. Senha e token nunca são gravados (troca de senha aparece só como `"senha": "alterada"`).
+
+### GET /api/v1/auditoria · `auditoria.ver`
+Filtros (todos opcionais): `de` e `ate` (`AAAA-MM-DD`), `usuario_id` (quem fez), `acao` (`emprestimo` traz o grupo todo; `emprestimo.devolver` só essa ação), `entidade` e `entidade_id` (ex.: `entidade=usuario&entidade_id=11` = tudo que aconteceu com esse usuário), `pagina` (200 por página, mais recentes primeiro).
+
+```json
+{"sucesso": true, "pagina": 1, "por_pagina": 200, "total": 1,
+ "dados": [{"id": 7, "data": "2026-12-09 10:14:32", "usuario": {"id": 3, "nome": "Op"},
+            "acao": "usuario.alterar", "entidade": "usuario", "entidade_id": 11,
+            "detalhes": {"nome": {"de": "Eva Teste", "para": "Eva Souza"}, "senha": "alterada"},
+            "ip": "127.0.0.1"}]}
+```
+Erros: **403** sem `auditoria.ver` · **400** data fora do formato.
+
+### Ações registradas
+| Grupo | Ações | Detalhes gravados |
+|---|---|---|
+| Empresa | `empresa.criar` | nome, CNPJ, admin criado |
+| Usuários | `usuario.criar`, `usuario.alterar`, `usuario.ativar`, `usuario.inativar` | dados no cadastro; na alteração, só o que mudou (`de`/`para`) |
+| Perfis | `perfil.criar`, `perfil.alterar`, `perfil.ativar`, `perfil.inativar` | nome e permissões; na alteração, permissões antes e depois |
+| Acervo | `categoria.*`, `editora.*`, `autor.*`, `livro.*` (`criar`, `alterar`, `ativar`, `inativar`), `livro.capa`, `exemplar.criar`, `exemplar.alterar`, `exemplar.status`, `exemplar.ativar`, `exemplar.inativar` | o que mudou; no status do exemplar, de/para e motivo |
+| Empréstimos | `emprestimo.criar`, `emprestimo.solicitar_devolucao`, `emprestimo.devolver`, `emprestimo.pagamento`, `emprestimo.renovar` | usuário, exemplar, datas; na devolução, situação, atraso, multa, ressarcimento e motivo |
+| Pedidos | `pedido.criar`, `pedido.aprovar`, `pedido.recusar`, `pedido.cancelar` | livro, empréstimo criado, motivo da recusa |
+| Reservas | `reserva.criar`, `reserva.cancelar`, `reserva.expirar` | livro, usuário; expiração marcada como automática |
+
+---
+
 ## Ainda não implementado
 
-- Auditoria das operações (TAP) e painel do administrador da plataforma.
+- Painel do administrador da plataforma (dono do software).
 
 ## Histórico do contrato
 
@@ -446,3 +476,4 @@ O histórico é `GET /api/v1/emprestimos` (todas as situações, ou `situacao=en
 | 2026-12-06 | empréstimos (RF12), devolução em 2 passos com multa até a solicitação e ressarcimento em perda/dano (RF13), renovação com bloqueios (RF18) |
 | 2026-12-06 | pedido de empréstimo pelo app: pedir, aprovar, recusar, cancelar (fluxo do app de 04/12) |
 | 2026-12-09 | reservas: reservar, cancelar, listar com posição na fila (RF14, RF15); histórico pelas listas de empréstimos e reservas (RF16) |
+| 2026-12-09 | auditoria: registro de circulação, cadastros e permissões; consulta com `auditoria.ver` (nova permissão) |
