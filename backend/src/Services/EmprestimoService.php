@@ -99,7 +99,7 @@ final class EmprestimoService
      * Corpo: exemplar_id | tombo | codigo_barras  +  usuario_id | usuario (e-mail, RA ou CPF).
      * @return array<string, mixed>
      */
-    public function emprestar(Contexto $ctx, array $dados): array
+    public function emprestar(Contexto $ctx, array $dados, ?callable $naMesmaTransacao = null): array
     {
         $exemplarId = $this->acharExemplarId($ctx, $dados);
         $usuarioId = $this->acharUsuarioId($ctx, $dados);
@@ -175,6 +175,9 @@ final class EmprestimoService
                 ':prevista' => $prevista->format('Y-m-d H:i:s'),
             ]);
             $emprestimoId = (int) $this->pdo->lastInsertId();
+            if ($naMesmaTransacao !== null) {
+                $naMesmaTransacao($emprestimoId); // ex.: aprovar o pedido de emprestimo junto
+            }
 
             $this->pdo->prepare("UPDATE exemplares SET status = 'EMPRESTADO', motivo = NULL WHERE id = :id AND empresa_id = :empresa")
                 ->execute([':id' => $exemplarId, ':empresa' => $ctx->empresaId]);
@@ -427,7 +430,7 @@ final class EmprestimoService
      * RN16 em transacao propria: a reserva vencida expira (e o exemplar passa ao proximo da fila)
      * mesmo que a operacao seguinte seja recusada e desfeita.
      */
-    private function expirarReservas(Contexto $ctx, int $livroId): void
+    public function expirarReservas(Contexto $ctx, int $livroId): void
     {
         if ($livroId <= 0) {
             return;
@@ -459,7 +462,7 @@ final class EmprestimoService
         return $m;
     }
 
-    private function acharExemplarId(Contexto $ctx, array $d): int
+    public function acharExemplarId(Contexto $ctx, array $d): int
     {
         if (isset($d['exemplar_id']) && is_int($d['exemplar_id'])) {
             $stmt = $this->pdo->prepare('SELECT id FROM exemplares WHERE id = :v AND empresa_id = :empresa');

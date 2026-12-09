@@ -370,6 +370,35 @@ Reserva separada (`DISPONIVEL_RETIRADA`) não retirada em 3 dias expira; o exemp
 
 ---
 
+## 7. Pedido de empréstimo pelo app
+
+Fluxo do app: o usuário pede um livro, o pedido fica **Pendente** e a equipe aprova (vira empréstimo, com todas as regras do RF12) ou recusa com motivo. O empréstimo no balcão (`POST /api/v1/emprestimos`) continua valendo.
+
+### Objeto pedido
+```json
+{"id": 1, "status": "Pendente",
+ "livro": {"id": 1, "titulo": "Código Limpo"},
+ "usuario": {"id": 4, "nome": "Carlos", "ra": "100", "email": "c@f.br"},
+ "observacao": "Para o TCC", "motivo_recusa": null,
+ "data_pedido": "2026-12-06 15:47:29", "data_decisao": null,
+ "operador": null, "emprestimo_id": null}
+```
+`status`: `Pendente`, `Aprovado`, `Recusado`, `Cancelado`. Quando aprovado, `emprestimo_id` aponta para o empréstimo criado.
+
+| Rota | Quem | Detalhe |
+|---|---|---|
+| `GET /api/v1/pedidos` | logado | Filtros `situacao=pendentes\|encerrados`, `usuario_id`. Com `emprestimos.operar` ou `historico.empresa` vê todos; os demais, só os próprios. |
+| `GET /api/v1/pedidos/{id}` | logado | `{"pedido": {...}}`. Pedido de outra pessoa (sem permissão) ou de outra empresa → **404**. |
+| `POST /api/v1/pedidos` | o próprio usuário | `{"livro_id": 1, "observacao": "opcional"}` → **201**. |
+| `POST /api/v1/pedidos/{id}/aprovar` | `emprestimos.operar` | Corpo opcional: `exemplar_id`, `tombo` ou `codigo_barras`. Sem exemplar, o sistema usa o separado para o usuário na fila de reserva ou o primeiro disponível. Resposta: `{"pedido": {...}, "emprestimo": {...}}`. |
+| `POST /api/v1/pedidos/{id}/recusar` | `emprestimos.operar` | `{"motivo": "..."}` obrigatório. |
+| `POST /api/v1/pedidos/{id}/cancelar` | só quem pediu | Cancela o próprio pedido pendente. |
+
+Erros ao pedir: **409** já tem pedido pendente ou empréstimo em aberto do mesmo livro · empréstimos em aberto + pedidos pendentes já somam 3 (RN11) · nenhum exemplar disponível ("Faça uma reserva") · livro inativo (RN07). **404** livro não encontrado. **400** sem `livro_id`.
+Erros ao decidir: **409** pedido já aprovado, recusado ou cancelado · qualquer regra do RF12 na aprovação (limite, usuário inativo, exemplar indisponível); nesse caso o pedido continua pendente. **400** exemplar de outro livro, recusa sem motivo.
+
+---
+
 ## Ainda não implementado
 
 - Reservas e histórico (RF14–RF16): a fila já é usada pelos empréstimos, mas ainda não há rotas para criar, listar e cancelar reservas.
@@ -383,3 +412,4 @@ Reserva separada (`DISPONIVEL_RETIRADA`) não retirada em 3 dias expira; o exemp
 | 2026-12-04 | categorias, editoras e autores (RF05–RF07); autor com `nacionalidade` |
 | 2026-12-04 | livros (vários autores/categorias), exemplares, status RF17, capa com upload; consulta RF11 |
 | 2026-12-06 | empréstimos (RF12), devolução em 2 passos com multa até a solicitação e ressarcimento em perda/dano (RF13), renovação com bloqueios (RF18) |
+| 2026-12-06 | pedido de empréstimo pelo app: pedir, aprovar, recusar, cancelar (fluxo do app de 04/12) |

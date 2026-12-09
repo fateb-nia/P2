@@ -17,6 +17,7 @@ use App\Services\CapaStorage;
 use App\Services\EmpresaService;
 use App\Services\EmprestimoService;
 use App\Services\LivroService;
+use App\Services\PedidoService;
 use App\Services\PerfilService;
 use App\Services\UsuarioService;
 
@@ -356,6 +357,40 @@ $router->add('PATCH', '/api/v1/emprestimos/{id}/pagamento', function (array $p, 
     $ctx = $logado();
     $ctx->exigir(Permissoes::EMPRESTIMOS_OPERAR);
     Response::ok(['emprestimo' => (new EmprestimoService($pdo()))->registrarPagamento($ctx, (int) $p['id'], $body)]);
+});
+
+// --- Pedido de emprestimo pelo app (fluxo do app, decisao de 06/12/2026) -------------------------
+// Pedir e cancelar: o proprio usuario. Aprovar e recusar: emprestimos.operar. Listar: os proprios, ou todos (RN18).
+$router->add('GET', '/api/v1/pedidos', function () use ($logado, $pdo, $inteiroGet): void {
+    $situacao = isset($_GET['situacao']) ? (string) $_GET['situacao'] : null;
+    Response::ok(['dados' => (new PedidoService($pdo()))->listar($logado(), [
+        'situacao' => in_array($situacao, ['pendentes', 'encerrados'], true) ? $situacao : null,
+        'usuario_id' => $inteiroGet('usuario_id'),
+    ])]);
+});
+
+$router->add('GET', '/api/v1/pedidos/{id}', function (array $p) use ($logado, $pdo): void {
+    Response::ok(['pedido' => (new PedidoService($pdo()))->buscar($logado(), (int) $p['id'])]);
+});
+
+$router->add('POST', '/api/v1/pedidos', function (array $p, array $body) use ($logado, $pdo): void {
+    Response::ok(['pedido' => (new PedidoService($pdo()))->criar($logado(), $body)], 201);
+});
+
+$router->add('POST', '/api/v1/pedidos/{id}/aprovar', function (array $p, array $body) use ($logado, $pdo): void {
+    $ctx = $logado();
+    $ctx->exigir(Permissoes::EMPRESTIMOS_OPERAR);
+    Response::ok((new PedidoService($pdo()))->aprovar($ctx, (int) $p['id'], $body));
+});
+
+$router->add('POST', '/api/v1/pedidos/{id}/recusar', function (array $p, array $body) use ($logado, $pdo): void {
+    $ctx = $logado();
+    $ctx->exigir(Permissoes::EMPRESTIMOS_OPERAR);
+    Response::ok(['pedido' => (new PedidoService($pdo()))->recusar($ctx, (int) $p['id'], $body)]);
+});
+
+$router->add('POST', '/api/v1/pedidos/{id}/cancelar', function (array $p) use ($logado, $pdo): void {
+    Response::ok(['pedido' => (new PedidoService($pdo()))->cancelar($logado(), (int) $p['id'])]);
 });
 
 $router->dispatch($method, $uri, $body);
