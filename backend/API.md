@@ -399,9 +399,41 @@ Erros ao decidir: **409** pedido já aprovado, recusado ou cancelado · qualquer
 
 ---
 
+## 8. Reservas e histórico (RF14, RF15, RF16)
+
+Regras: só se reserva livro **sem exemplar disponível** e cada usuário tem **uma reserva ativa por livro** (RN14); a fila segue a ordem de criação (RN15). Quando um exemplar volta, fica separado para o primeiro da fila por **3 dias** e só ele pode pegá-lo; passado o prazo, a reserva expira e o exemplar vai para o próximo (RN16).
+
+### Objeto reserva
+```json
+{"id": 6, "status": "Disponível para Retirada",
+ "livro": {"id": 1, "titulo": "Código Limpo"},
+ "usuario": {"id": 1, "nome": "Ana", "ra": null, "email": "ana@f.br"},
+ "posicao_fila": null, "exemplar": {"id": 3, "tombo": "A-3"},
+ "data_reserva": "2026-12-09 09:58:13", "retirar_ate": "2026-12-12 09:58:13", "data_encerramento": null}
+```
+- `status`: `Aguardando`, `Disponível para Retirada`, `Concluída` (pegou o livro), `Cancelada`, `Expirada`.
+- `posicao_fila` só em `Aguardando` (1 = próximo). `exemplar` e `retirar_ate` só em `Disponível para Retirada`.
+
+| Rota | Quem | Detalhe |
+|---|---|---|
+| `GET /api/v1/reservas` | logado | Filtros `situacao=ativas\|encerradas`, `livro_id`, `usuario_id`. Com `reservas.gerenciar`, `emprestimos.operar` ou `historico.empresa` vê todas; os demais, só as próprias. Reservas vencidas são expiradas antes de listar. |
+| `GET /api/v1/reservas/{id}` | logado | `{"reserva": {...}}`. De outra pessoa (sem permissão) ou de outra empresa → **404**. |
+| `POST /api/v1/reservas` | logado | `{"livro_id": 1}` reserva para si → **201**. Com `reservas.gerenciar`, pode reservar para outro usuário (ex.: balcão, RN22) com `usuario_id` ou `usuario` (e-mail, RA ou CPF). |
+| `POST /api/v1/reservas/{id}/cancelar` | dono ou `reservas.gerenciar` | RN17. Se o exemplar já estava separado, ele passa ao próximo da fila. |
+
+Erros ao reservar: **409** há exemplar disponível ("peça o empréstimo") · já tem reserva ativa do livro · já está com o livro emprestado · usuário inativo · livro inativo. **404** livro ou usuário não encontrado. **403** reservar para outro sem `reservas.gerenciar`. **400** sem `livro_id`.
+Erros ao cancelar: **409** reserva já concluída, cancelada ou expirada. **404** reserva de outra pessoa sem permissão.
+
+Para retirar o livro separado: empréstimo no balcão (`POST /api/v1/emprestimos`) ou pedido pelo app (`POST /api/v1/pedidos`, que usa o exemplar separado). A reserva fica `Concluída`.
+
+### Histórico (RF16)
+O histórico é `GET /api/v1/emprestimos` (todas as situações, ou `situacao=encerrados`) e `GET /api/v1/reservas`. O usuário comum vê só o próprio; quem tem `historico.empresa` vê o da empresa (RN18). Cada empréstimo traz as datas de empréstimo, devolução prevista e real (RF16 item 2) e as renovações com data (RF18 item 5).
+
+---
+
 ## Ainda não implementado
 
-- Reservas e histórico (RF14–RF16): a fila já é usada pelos empréstimos, mas ainda não há rotas para criar, listar e cancelar reservas.
+- Auditoria das operações (TAP) e painel do administrador da plataforma.
 
 ## Histórico do contrato
 
@@ -413,3 +445,4 @@ Erros ao decidir: **409** pedido já aprovado, recusado ou cancelado · qualquer
 | 2026-12-04 | livros (vários autores/categorias), exemplares, status RF17, capa com upload; consulta RF11 |
 | 2026-12-06 | empréstimos (RF12), devolução em 2 passos com multa até a solicitação e ressarcimento em perda/dano (RF13), renovação com bloqueios (RF18) |
 | 2026-12-06 | pedido de empréstimo pelo app: pedir, aprovar, recusar, cancelar (fluxo do app de 04/12) |
+| 2026-12-09 | reservas: reservar, cancelar, listar com posição na fila (RF14, RF15); histórico pelas listas de empréstimos e reservas (RF16) |

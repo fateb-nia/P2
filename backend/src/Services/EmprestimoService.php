@@ -484,7 +484,7 @@ final class EmprestimoService
         return (int) $id;
     }
 
-    private function acharUsuarioId(Contexto $ctx, array $d): int
+    public function acharUsuarioId(Contexto $ctx, array $d): int
     {
         if (isset($d['usuario_id']) && is_int($d['usuario_id'])) {
             $stmt = $this->pdo->prepare('SELECT id FROM usuarios WHERE id = :id AND empresa_id = :empresa');
@@ -528,8 +528,8 @@ final class EmprestimoService
         );
         $stmt->execute([':empresa' => $ctx->empresaId, ':usuario' => $usuarioId, ':livro' => $livroId]);
         foreach ($stmt->fetchAll() as $r) {
-            $this->pdo->prepare("UPDATE reservas SET status = 'CONCLUIDA' WHERE id = :id AND empresa_id = :empresa")
-                ->execute([':id' => $r['id'], ':empresa' => $ctx->empresaId]);
+            $this->pdo->prepare("UPDATE reservas SET status = 'CONCLUIDA', data_encerramento = :data WHERE id = :id AND empresa_id = :empresa")
+                ->execute([':data' => FilaReservas::agora(), ':id' => $r['id'], ':empresa' => $ctx->empresaId]);
             $outro = $r['exemplar_alocado_id'] !== null ? (int) $r['exemplar_alocado_id'] : null;
             if ($r['status'] === 'DISPONIVEL_RETIRADA' && $outro !== null && $outro !== $exemplarId) {
                 $this->fila->liberarExemplar($ctx, $outro, $livroId);

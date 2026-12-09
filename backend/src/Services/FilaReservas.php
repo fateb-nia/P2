@@ -9,7 +9,7 @@ use DateTimeImmutable;
 use PDO;
 
 /**
- * Fila de reservas (RN15, RN16). Usada pelo emprestimo, pela devolucao e, depois, pelas reservas.
+ * Fila de reservas (RN15, RN16). Usada pelo emprestimo, pela devolucao, pelo pedido e pelas reservas.
  * Nao abre transacao: quem chama ja esta dentro de uma.
  */
 final class FilaReservas
@@ -38,8 +38,8 @@ final class FilaReservas
         $stmt->execute($args);
 
         foreach ($stmt->fetchAll() as $r) {
-            $this->pdo->prepare("UPDATE reservas SET status = 'EXPIRADA' WHERE id = :id AND empresa_id = :empresa")
-                ->execute([':id' => $r['id'], ':empresa' => $ctx->empresaId]);
+            $this->pdo->prepare("UPDATE reservas SET status = 'EXPIRADA', data_encerramento = :data WHERE id = :id AND empresa_id = :empresa")
+                ->execute([':data' => self::agora(), ':id' => $r['id'], ':empresa' => $ctx->empresaId]);
             if ($r['exemplar_alocado_id'] !== null) {
                 $this->liberarExemplar($ctx, (int) $r['exemplar_alocado_id'], (int) $r['livro_id']);
             }

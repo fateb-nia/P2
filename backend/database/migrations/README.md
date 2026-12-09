@@ -20,3 +20,4 @@ docker exec -i biblioteca_db mysql -u devuser -pdevpassword biblioteca_nia < bac
 | 008 | 008_livros_app.sql | varios autores/categorias por livro, campos do app, capa, ISBN unico, exemplar DANIFICADO + motivo |
 | 009 | 009_emprestimos.sql | devolucao em 2 passos, atraso calculado, ressarcimento, operadores, historico de renovacoes |
 | 010 | 010_pedidos_emprestimo.sql | pedido de emprestimo pelo app (pendente, aprovado, recusado, cancelado) |
+| 011 | 011_reservas.sql | reservas: data e autor do encerramento (RN17), indice por usuario |

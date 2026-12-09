@@ -19,6 +19,7 @@ use App\Services\EmprestimoService;
 use App\Services\LivroService;
 use App\Services\PedidoService;
 use App\Services\PerfilService;
+use App\Services\ReservaService;
 use App\Services\UsuarioService;
 
 // Erros esperados (HttpException) viram {"sucesso": false, "mensagem": ...} com o status dela.
@@ -391,6 +392,30 @@ $router->add('POST', '/api/v1/pedidos/{id}/recusar', function (array $p, array $
 
 $router->add('POST', '/api/v1/pedidos/{id}/cancelar', function (array $p) use ($logado, $pdo): void {
     Response::ok(['pedido' => (new PedidoService($pdo()))->cancelar($logado(), (int) $p['id'])]);
+});
+
+// --- RF14/RF15: reservas (a fila e o RN16 ficam em FilaReservas) ---------------------------------
+// Reservar: o proprio usuario, ou para outro com reservas.gerenciar. Cancelar: as proprias, ou qualquer uma com
+// reservas.gerenciar (RN17). Listar: as proprias, ou todas com reservas/emprestimos/historico (RN18).
+$router->add('GET', '/api/v1/reservas', function () use ($logado, $pdo, $inteiroGet): void {
+    $situacao = isset($_GET['situacao']) ? (string) $_GET['situacao'] : null;
+    Response::ok(['dados' => (new ReservaService($pdo()))->listar($logado(), [
+        'situacao' => in_array($situacao, ['ativas', 'encerradas'], true) ? $situacao : null,
+        'livro_id' => $inteiroGet('livro_id'),
+        'usuario_id' => $inteiroGet('usuario_id'),
+    ])]);
+});
+
+$router->add('GET', '/api/v1/reservas/{id}', function (array $p) use ($logado, $pdo): void {
+    Response::ok(['reserva' => (new ReservaService($pdo()))->buscar($logado(), (int) $p['id'])]);
+});
+
+$router->add('POST', '/api/v1/reservas', function (array $p, array $body) use ($logado, $pdo): void {
+    Response::ok(['reserva' => (new ReservaService($pdo()))->criar($logado(), $body)], 201);
+});
+
+$router->add('POST', '/api/v1/reservas/{id}/cancelar', function (array $p) use ($logado, $pdo): void {
+    Response::ok(['reserva' => (new ReservaService($pdo()))->cancelar($logado(), (int) $p['id'])]);
 });
 
 $router->dispatch($method, $uri, $body);
