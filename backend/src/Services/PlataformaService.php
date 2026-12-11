@@ -137,6 +137,25 @@ final class PlataformaService
         return (int) $this->pdo->lastInsertId();
     }
 
+    /**
+     * Troca a senha do administrador da plataforma (so pelo script). Encerra as sessoes abertas dele
+     * em todos os aparelhos (token_versao + 1).
+     */
+    public function trocarSenhaAdmin(string $email, string $senha): void
+    {
+        $email = Documentos::email($email);
+        if (mb_strlen($senha) < self::SENHA_MIN) {
+            throw new ValidacaoException('Senha deve ter pelo menos ' . self::SENHA_MIN . ' caracteres.');
+        }
+        $stmt = $this->pdo->prepare(
+            'UPDATE administradores_plataforma SET senha_hash = :hash, token_versao = token_versao + 1 WHERE email = :email'
+        );
+        $stmt->execute([':hash' => password_hash($senha, PASSWORD_DEFAULT), ':email' => $email]);
+        if ($stmt->rowCount() !== 1) {
+            throw new HttpException('Administrador da plataforma não encontrado.', 404);
+        }
+    }
+
     /** O e-mail pertence a um administrador da plataforma? (e-mail unico entre as duas tabelas) */
     public static function emailReservado(PDO $pdo, string $email): bool
     {

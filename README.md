@@ -102,6 +102,10 @@ Rode um comando por vez, na pasta onde ficam seus projetos (ex.: `C:\projetos`).
    ```
    docker exec -it biblioteca_api php bin/criar-admin-plataforma.php --nome="Seu Nome" --email=dono@exemplo.com
    ```
+   Para trocar a senha dele depois (encerra as sessões abertas):
+   ```
+   docker exec -it biblioteca_api php bin/criar-admin-plataforma.php --trocar-senha --email=dono@exemplo.com
+   ```
 
 9. Testar: abra `http://localhost:8080/` — deve aparecer `{"status":"ok","mensagem":"API Biblioteca NIA rodando!"}`.
 

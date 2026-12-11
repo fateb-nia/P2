@@ -464,7 +464,7 @@ Erros: **403** sem `auditoria.ver` · **400** data fora do formato.
 
 ## 10. Painel do administrador da plataforma (dono do software)
 
-Decisão de 10/12/2026: existe um **administrador da plataforma**, fora de todas as empresas, criado **só pelo terminal no servidor** (`bin/criar-admin-plataforma.php`, senha de no mínimo 8 caracteres). Ele entra pela **mesma tela de login**, com o e-mail, e o app mostra a tela do painel quando o login vier com `"plataforma": true`.
+Decisão de 10/12/2026: existe um **administrador da plataforma**, fora de todas as empresas, criado **só pelo terminal no servidor** (`bin/criar-admin-plataforma.php`, senha de no mínimo 8 caracteres; `--trocar-senha` troca a senha e encerra as sessões dele). Ele entra pela **mesma tela de login**, com o e-mail, e o app mostra a tela do painel quando o login vier com `"plataforma": true`.
 
 - O token dele **só** vale nas rotas `/api/v1/plataforma/*` (e em `/auth/me` e `/auth/logout`). Em qualquer rota de biblioteca → **403** `A conta do administrador da plataforma não acessa os dados de uma biblioteca.`
 - Token de usuário de empresa (inclusive Admin) nas rotas da plataforma → **403** `Acesso restrito ao administrador da plataforma.`
