@@ -10,6 +10,16 @@ Base: `http://localhost:8080` (no emulador Android: `http://10.0.2.2:8080`)
 - **Sucesso:** `{"sucesso": true, ...}`. Listas vêm em `dados`; um registro vem com o nome dele (`usuario`, `perfil`).
 - **Erro:** `{"sucesso": false, "mensagem": "..."}`. A mensagem pode ser mostrada ao usuário.
 
+### Paginação (opcional)
+Vale para as listas de usuários, categorias, editoras, autores, livros, empréstimos, pedidos, reservas e empresas (painel).
+- **Sem** `?pagina=` nem `?por_pagina=`: a lista vem inteira, como sempre (livros e empréstimos têm limite de segurança de 500).
+- **Com** `?pagina=1&por_pagina=50` (padrão 50, máximo 200): vem só aquela página, na mesma ordem, e a resposta ganha:
+```json
+"paginacao": {"pagina": 1, "por_pagina": 50, "total": 132, "total_paginas": 3}
+```
+- Página além do fim → `dados: []`. `pagina` menor que 1, `por_pagina` fora de 1–200 ou valor não numérico → **400**.
+- A auditoria tem paginação própria (seção 9).
+
 ### Autenticação (correção 1 — obrigatória)
 - O login devolve um `token`. Em **toda** rota que não for pública, o app envia:
   `Authorization: Bearer <token>`
@@ -506,3 +516,4 @@ O painel **não** lê nem altera dados internos das bibliotecas (usuários, livr
 | 2026-12-09 | reservas: reservar, cancelar, listar com posição na fila (RF14, RF15); histórico pelas listas de empréstimos e reservas (RF16) |
 | 2026-12-09 | auditoria: registro de circulação, cadastros e permissões; consulta com `auditoria.ver` (nova permissão) |
 | 2026-12-10 | administrador da plataforma: login com `plataforma: true`, painel de empresas (listar com totais, ativar/inativar) |
+| 2026-12-11 | paginação opcional nas listas (`?pagina=&por_pagina=`, bloco `paginacao`); sem os parâmetros nada muda |

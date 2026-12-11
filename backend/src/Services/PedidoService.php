@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Core\Paginacao;
 use App\Auth\Contexto;
 use App\Auth\Permissoes;
 use App\Core\ConflitoException;
@@ -47,7 +48,7 @@ final class PedidoService
      * @param array{situacao: ?string, usuario_id: ?int} $f
      * @return list<array<string, mixed>>
      */
-    public function listar(Contexto $ctx, array $f): array
+    public function listar(Contexto $ctx, array $f, ?Paginacao $pag = null): array
     {
         $sql = self::SELECT . ' WHERE p.empresa_id = :empresa';
         $args = [':empresa' => $ctx->empresaId];
@@ -65,9 +66,7 @@ final class PedidoService
             $sql .= " AND p.status <> 'PENDENTE'";
         }
         $sql .= ' ORDER BY p.data_pedido DESC, p.id DESC';
-        $stmt = $this->pdo->prepare($sql);
-        $stmt->execute($args);
-        return array_map(fn (array $p) => $this->formatar($p), $stmt->fetchAll());
+        return array_map(fn (array $p) => $this->formatar($p), Paginacao::linhas($this->pdo, $sql, $args, $pag));
     }
 
     /** @return array<string, mixed> */

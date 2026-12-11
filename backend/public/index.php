@@ -11,6 +11,7 @@ use App\Auth\Permissoes;
 use App\Auth\TokenService;
 use App\Config\Database;
 use App\Core\HttpException;
+use App\Core\Paginacao;
 use App\Core\ValidacaoException;
 use App\Core\Response;
 use App\Core\Router;
@@ -138,7 +139,8 @@ $router->add('POST', '/api/v1/auth/logout', function () use ($auth, $authorizati
 $router->add('GET', '/api/v1/plataforma/empresas', function () use ($dono, $pdo, $filtroAtivo): void {
     $dono();
     $busca = isset($_GET['busca']) && trim((string) $_GET['busca']) !== '' ? trim((string) $_GET['busca']) : null;
-    Response::ok((new PlataformaService($pdo()))->listarEmpresas(['ativo' => $filtroAtivo(), 'busca' => $busca]));
+    $pag = Paginacao::daQuery();
+    Response::ok((new PlataformaService($pdo()))->listarEmpresas(['ativo' => $filtroAtivo(), 'busca' => $busca], $pag));
 });
 
 $router->add('GET', '/api/v1/plataforma/empresas/{id}', function (array $p) use ($dono, $pdo): void {
@@ -197,7 +199,8 @@ $router->add('GET', '/api/v1/usuarios', function () use ($logado, $pdo, $filtroA
     $ctx->exigir(Permissoes::USUARIOS_GERENCIAR);
     $busca = isset($_GET['busca']) ? (string) $_GET['busca'] : null;
     $perfil = isset($_GET['perfil']) ? (string) $_GET['perfil'] : null;
-    Response::ok(['dados' => (new UsuarioService($pdo()))->listar($ctx, $filtroAtivo(), $busca, $perfil)]);
+    $pag = Paginacao::daQuery();
+    Response::ok(Paginacao::anexar(['dados' => (new UsuarioService($pdo()))->listar($ctx, $filtroAtivo(), $busca, $perfil, $pag)], $pag));
 });
 
 $router->add('GET', '/api/v1/usuarios/{id}', function (array $p) use ($logado, $pdo): void {
@@ -229,7 +232,8 @@ $router->add('PATCH', '/api/v1/usuarios/{id}/status', function (array $p, array 
 foreach (AuxiliarService::tipos() as $tipo) {
     $router->add('GET', "/api/v1/{$tipo}", function () use ($logado, $pdo, $filtroAtivo, $tipo): void {
         $busca = isset($_GET['busca']) ? (string) $_GET['busca'] : null;
-        Response::ok(['dados' => (new AuxiliarService($pdo(), $tipo))->listar($logado(), $filtroAtivo(), $busca)]);
+        $pag = Paginacao::daQuery();
+        Response::ok(Paginacao::anexar(['dados' => (new AuxiliarService($pdo(), $tipo))->listar($logado(), $filtroAtivo(), $busca, $pag)], $pag));
     });
 
     $router->add('GET', "/api/v1/{$tipo}/{id}", function (array $p) use ($logado, $pdo, $tipo): void {
@@ -264,12 +268,13 @@ foreach (AuxiliarService::tipos() as $tipo) {
 $inteiroGet = fn (string $k): ?int => isset($_GET[$k]) && ctype_digit((string) $_GET[$k]) ? (int) $_GET[$k] : null;
 
 $router->add('GET', '/api/v1/livros', function () use ($logado, $pdo, $filtroAtivo, $inteiroGet): void {
-    Response::ok(['dados' => (new LivroService($pdo()))->listar($logado(), [
+    $pag = Paginacao::daQuery();
+    Response::ok(Paginacao::anexar(['dados' => (new LivroService($pdo()))->listar($logado(), [
         'ativo' => $filtroAtivo(),
         'busca' => isset($_GET['busca']) ? (string) $_GET['busca'] : null,
         'autor_id' => $inteiroGet('autor_id'),
         'categoria_id' => $inteiroGet('categoria_id'),
-    ])]);
+    ], $pag)], $pag));
 });
 
 $router->add('GET', '/api/v1/livros/{id}', function (array $p) use ($logado, $pdo): void {
@@ -357,12 +362,13 @@ $router->add('DELETE', '/api/v1/livros/{id}/capa', function (array $p) use ($log
 // Renovar: o proprio usuario ou o Operador. Listar: os proprios, ou todos com historico.empresa (RN18).
 $router->add('GET', '/api/v1/emprestimos', function () use ($logado, $pdo, $inteiroGet): void {
     $situacao = isset($_GET['situacao']) ? (string) $_GET['situacao'] : null;
-    Response::ok(['dados' => (new EmprestimoService($pdo()))->listar($logado(), [
+    $pag = Paginacao::daQuery();
+    Response::ok(Paginacao::anexar(['dados' => (new EmprestimoService($pdo()))->listar($logado(), [
         'situacao' => in_array($situacao, ['abertos', 'encerrados', 'aguardando'], true) ? $situacao : null,
         'atrasados' => in_array(strtolower((string) ($_GET['atrasados'] ?? '')), ['1', 'true'], true),
         'usuario_id' => $inteiroGet('usuario_id'),
         'busca' => isset($_GET['busca']) ? (string) $_GET['busca'] : null,
-    ])]);
+    ], $pag)], $pag));
 });
 
 $router->add('GET', '/api/v1/emprestimos/{id}', function (array $p) use ($logado, $pdo): void {
@@ -399,10 +405,11 @@ $router->add('PATCH', '/api/v1/emprestimos/{id}/pagamento', function (array $p, 
 // Pedir e cancelar: o proprio usuario. Aprovar e recusar: emprestimos.operar. Listar: os proprios, ou todos (RN18).
 $router->add('GET', '/api/v1/pedidos', function () use ($logado, $pdo, $inteiroGet): void {
     $situacao = isset($_GET['situacao']) ? (string) $_GET['situacao'] : null;
-    Response::ok(['dados' => (new PedidoService($pdo()))->listar($logado(), [
+    $pag = Paginacao::daQuery();
+    Response::ok(Paginacao::anexar(['dados' => (new PedidoService($pdo()))->listar($logado(), [
         'situacao' => in_array($situacao, ['pendentes', 'encerrados'], true) ? $situacao : null,
         'usuario_id' => $inteiroGet('usuario_id'),
-    ])]);
+    ], $pag)], $pag));
 });
 
 $router->add('GET', '/api/v1/pedidos/{id}', function (array $p) use ($logado, $pdo): void {
@@ -434,11 +441,12 @@ $router->add('POST', '/api/v1/pedidos/{id}/cancelar', function (array $p) use ($
 // reservas.gerenciar (RN17). Listar: as proprias, ou todas com reservas/emprestimos/historico (RN18).
 $router->add('GET', '/api/v1/reservas', function () use ($logado, $pdo, $inteiroGet): void {
     $situacao = isset($_GET['situacao']) ? (string) $_GET['situacao'] : null;
-    Response::ok(['dados' => (new ReservaService($pdo()))->listar($logado(), [
+    $pag = Paginacao::daQuery();
+    Response::ok(Paginacao::anexar(['dados' => (new ReservaService($pdo()))->listar($logado(), [
         'situacao' => in_array($situacao, ['ativas', 'encerradas'], true) ? $situacao : null,
         'livro_id' => $inteiroGet('livro_id'),
         'usuario_id' => $inteiroGet('usuario_id'),
-    ])]);
+    ], $pag)], $pag));
 });
 
 $router->add('GET', '/api/v1/reservas/{id}', function (array $p) use ($logado, $pdo): void {

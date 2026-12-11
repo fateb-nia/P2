@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Core\Paginacao;
 use App\Auth\Contexto;
 use App\Auth\Permissoes;
 use App\Core\ConflitoException;
@@ -47,7 +48,7 @@ final class LivroService
      * @param array{ativo: ?bool, busca: ?string, autor_id: ?int, categoria_id: ?int} $filtros
      * @return list<array<string, mixed>>
      */
-    public function listar(Contexto $ctx, array $filtros): array
+    public function listar(Contexto $ctx, array $filtros, ?Paginacao $pag = null): array
     {
         $gestor = $ctx->pode(Permissoes::ACERVO_GERENCIAR);
         $sql = 'SELECT l.*, e.nome AS editora_nome FROM livros l JOIN editoras e ON e.id = l.editora_id
@@ -78,11 +79,9 @@ final class LivroService
             $sql .= ' AND EXISTS (SELECT 1 FROM livro_categorias lc WHERE lc.livro_id = l.id AND lc.categoria_id = :categoria)';
             $args[':categoria'] = $filtros['categoria_id'];
         }
-        $sql .= ' ORDER BY l.titulo LIMIT 500';
+        $sql .= ' ORDER BY l.titulo, l.id';
 
-        $stmt = $this->pdo->prepare($sql);
-        $stmt->execute($args);
-        return $this->montar($ctx, $stmt->fetchAll(), $gestor);
+        return $this->montar($ctx, Paginacao::linhas($this->pdo, $sql, $args, $pag, 500), $gestor);
     }
 
     /** @return array<string, mixed> */

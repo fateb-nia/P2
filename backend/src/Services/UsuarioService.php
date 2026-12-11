@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Core\Paginacao;
 use App\Auth\Contexto;
 use App\Core\ConflitoException;
 use App\Core\Documentos;
@@ -30,7 +31,7 @@ final class UsuarioService
     }
 
     /** @return list<array<string, mixed>> */
-    public function listar(Contexto $ctx, ?bool $ativo, ?string $busca, ?string $perfil): array
+    public function listar(Contexto $ctx, ?bool $ativo, ?string $busca, ?string $perfil, ?Paginacao $pag = null): array
     {
         $sql = self::SELECT . ' WHERE u.empresa_id = :empresa';
         $args = [':empresa' => $ctx->empresaId];
@@ -50,9 +51,7 @@ final class UsuarioService
         }
         $sql .= ' ORDER BY u.nome';
 
-        $stmt = $this->pdo->prepare($sql);
-        $stmt->execute($args);
-        return array_map([self::class, 'formatar'], $stmt->fetchAll());
+        return array_map([self::class, 'formatar'], Paginacao::linhas($this->pdo, $sql, $args, $pag));
     }
 
     /** @return array<string, mixed> */

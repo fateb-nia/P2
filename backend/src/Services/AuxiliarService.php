@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Core\Paginacao;
 use App\Auth\Contexto;
 use App\Core\ConflitoException;
 use App\Core\HttpException;
@@ -48,7 +49,7 @@ final class AuxiliarService
     }
 
     /** @return list<array<string, mixed>> */
-    public function listar(Contexto $ctx, ?bool $ativo, ?string $busca): array
+    public function listar(Contexto $ctx, ?bool $ativo, ?string $busca, ?Paginacao $pag = null): array
     {
         $sql = 'SELECT * FROM ' . $this->cfg['tabela'] . ' WHERE empresa_id = :empresa';
         $args = [':empresa' => $ctx->empresaId];
@@ -61,11 +62,9 @@ final class AuxiliarService
             $sql .= ' AND nome LIKE :busca';
             $args[':busca'] = '%' . addcslashes($busca, '%_\\') . '%';
         }
-        $sql .= ' ORDER BY nome';
+        $sql .= ' ORDER BY nome, id';
 
-        $stmt = $this->pdo->prepare($sql);
-        $stmt->execute($args);
-        return array_map(fn (array $l) => $this->formatar($l), $stmt->fetchAll());
+        return array_map(fn (array $l) => $this->formatar($l), Paginacao::linhas($this->pdo, $sql, $args, $pag));
     }
 
     /** @return array<string, mixed> */

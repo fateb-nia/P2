@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Core\Paginacao;
 use App\Auth\ContextoPlataforma;
 use App\Core\ConflitoException;
 use App\Core\Documentos;
@@ -39,7 +40,7 @@ final class PlataformaService
      * @param array{ativo: ?bool, busca: ?string} $f
      * @return array{dados: list<array<string, mixed>>, resumo: array{total: int, ativas: int, inativas: int}}
      */
-    public function listarEmpresas(array $f): array
+    public function listarEmpresas(array $f, ?Paginacao $pag = null): array
     {
         $sql = self::SELECT . ' WHERE 1 = 1';
         $args = [];
@@ -53,19 +54,18 @@ final class PlataformaService
             $args[':b1'] = $termo;
             $args[':b2'] = $termo;
         }
-        $stmt = $this->pdo->prepare($sql . ' ORDER BY e.nome, e.id');
-        $stmt->execute($args);
-        $dados = array_map(fn (array $e) => $this->formatar($e), $stmt->fetchAll());
+        $linhas = Paginacao::linhas($this->pdo, $sql . ' ORDER BY e.nome, e.id', $args, $pag);
+        $dados = array_map(fn (array $e) => $this->formatar($e), $linhas);
 
         $r = $this->pdo->query('SELECT COUNT(*) AS total, COALESCE(SUM(ativo = 1), 0) AS ativas FROM empresas')->fetch();
-        return [
+        return Paginacao::anexar([
             'dados' => $dados,
             'resumo' => [
                 'total' => (int) $r['total'],
                 'ativas' => (int) $r['ativas'],
                 'inativas' => (int) $r['total'] - (int) $r['ativas'],
             ],
-        ];
+        ], $pag);
     }
 
     /** @return array<string, mixed> */

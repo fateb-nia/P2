@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Core\Paginacao;
 use App\Auth\Contexto;
 use App\Auth\Permissoes;
 use App\Core\ConflitoException;
@@ -50,7 +51,7 @@ final class ReservaService
      * @param array{situacao: ?string, livro_id: ?int, usuario_id: ?int} $f
      * @return list<array<string, mixed>>
      */
-    public function listar(Contexto $ctx, array $f): array
+    public function listar(Contexto $ctx, array $f, ?Paginacao $pag = null): array
     {
         $this->expirar($ctx, null); // RN16: a lista mostra a situacao real
 
@@ -77,9 +78,7 @@ final class ReservaService
             }
             $sql .= ' ORDER BY r.data_reserva DESC, r.id DESC';
         }
-        $stmt = $this->pdo->prepare($sql);
-        $stmt->execute($args);
-        return array_map(fn (array $r) => $this->formatar($r), $stmt->fetchAll());
+        return array_map(fn (array $r) => $this->formatar($r), Paginacao::linhas($this->pdo, $sql, $args, $pag));
     }
 
     /** @return array<string, mixed> */

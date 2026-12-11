@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Core\Paginacao;
 use App\Auth\Contexto;
 use App\Auth\Permissoes;
 use App\Core\ConflitoException;
@@ -49,7 +50,7 @@ final class EmprestimoService
      * @param array{situacao: ?string, atrasados: bool, usuario_id: ?int, busca: ?string} $f
      * @return list<array<string, mixed>>
      */
-    public function listar(Contexto $ctx, array $f): array
+    public function listar(Contexto $ctx, array $f, ?Paginacao $pag = null): array
     {
         $sql = self::SELECT . ' WHERE m.empresa_id = :empresa';
         $args = [':empresa' => $ctx->empresaId];
@@ -78,11 +79,9 @@ final class EmprestimoService
             $sql .= ' AND (l.titulo LIKE :b1 OR e.tombo LIKE :b2 OR u.nome LIKE :b3 OR u.ra LIKE :b4)';
             $args += [':b1' => $like, ':b2' => $like, ':b3' => $like, ':b4' => $like];
         }
-        $sql .= ' ORDER BY m.data_emprestimo DESC, m.id DESC LIMIT 500';
+        $sql .= ' ORDER BY m.data_emprestimo DESC, m.id DESC';
 
-        $stmt = $this->pdo->prepare($sql);
-        $stmt->execute($args);
-        return $this->formatar($ctx, $stmt->fetchAll());
+        return $this->formatar($ctx, Paginacao::linhas($this->pdo, $sql, $args, $pag, 500));
     }
 
     /** @return array<string, mixed> */

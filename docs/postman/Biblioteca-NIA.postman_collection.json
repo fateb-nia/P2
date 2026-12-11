@@ -1432,6 +1432,89 @@
           ]
         },
         {
+          "name": "Catalogo paginado",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/livros?pagina=1&por_pagina=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "livros"
+              ],
+              "query": [
+                {
+                  "key": "pagina",
+                  "value": "1"
+                },
+                {
+                  "key": "por_pagina",
+                  "value": "1"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = true', () => pm.expect(j.sucesso).to.eql(true));",
+                  "const j2 = pm.response.json();",
+                  "pm.test('1 por pagina', () => pm.expect(j2.dados.length).to.eql(1));",
+                  "pm.test('total 2 livros', () => pm.expect(j2.paginacao.total).to.eql(2));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pagina invalida (400)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/livros?pagina=0",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "livros"
+              ],
+              "query": [
+                {
+                  "key": "pagina",
+                  "value": "0"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.expect(pm.response.code).to.be.oneOf([400]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = false', () => pm.expect(j.sucesso).to.eql(false));"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Ver livro A",
           "request": {
             "method": "GET",
