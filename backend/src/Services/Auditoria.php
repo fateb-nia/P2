@@ -18,7 +18,7 @@ final class Auditoria
 {
     /** Acoes registradas, por grupo (documentado em API.md, secao 9). */
     public const ACOES = [
-        'empresa.criar',
+        'empresa.criar', 'empresa.ativar', 'empresa.inativar',
         'usuario.criar', 'usuario.alterar', 'usuario.ativar', 'usuario.inativar',
         'perfil.criar', 'perfil.alterar', 'perfil.ativar', 'perfil.inativar',
         'categoria.criar', 'categoria.alterar', 'categoria.ativar', 'categoria.inativar',

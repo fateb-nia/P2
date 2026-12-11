@@ -22,3 +22,4 @@ docker exec -i biblioteca_db mysql -u devuser -pdevpassword biblioteca_nia < bac
 | 010 | 010_pedidos_emprestimo.sql | pedido de emprestimo pelo app (pendente, aprovado, recusado, cancelado) |
 | 011 | 011_reservas.sql | reservas: data e autor do encerramento (RN17), indice por usuario |
 | 012 | 012_auditoria.sql | auditoria das operacoes (so inclusao) |
+| 013 | 013_plataforma.sql | administrador da plataforma (dono do software, fora das empresas) |

@@ -34,6 +34,15 @@ final class AuthService
             throw new ValidacaoException('Informe o e-mail, RA ou CPF e a senha.');
         }
 
+        // Administrador da plataforma (dono do software): entra pela mesma tela, so com e-mail.
+        // O e-mail e unico entre as duas tabelas (conferido no cadastro de usuarios e no script).
+        if (str_contains($identificador, '@')) {
+            $plataforma = $this->loginPlataforma(Documentos::email($identificador), $identificador, $senha);
+            if ($plataforma !== null) {
+                return $plataforma;
+            }
+        }
+
         $base = 'SELECT u.id, u.nome, u.senha_hash, u.ativo, u.acesso_sistema, u.token_versao,
                         e.id AS empresa_id, e.nome AS empresa_nome, e.ativo AS empresa_ativa,
                         p.nome AS perfil, p.permissoes
@@ -100,6 +109,41 @@ final class AuthService
                 'permissoes' => self::permissoes($u['permissoes']),
                 'empresa_id' => (int) $u['empresa_id'], // informativo: a API nunca aceita empresa_id vindo do app
                 'empresa' => $u['empresa_nome'],
+                'plataforma' => false,
+            ],
+        ];
+    }
+
+    /** @return array<string, mixed>|null null = o e-mail nao e de administrador da plataforma */
+    private function loginPlataforma(string $email, string $identificador, string $senha): ?array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT id, nome, senha_hash, ativo, token_versao FROM administradores_plataforma WHERE email = :email LIMIT 1'
+        );
+        $stmt->execute([':email' => $email]);
+        $a = $stmt->fetch();
+        if (!$a) {
+            return null;
+        }
+        if (!password_verify($senha, $a['senha_hash'])) {
+            throw new HttpException(self::MSG_CREDENCIAIS, 401);
+        }
+        if ((int) $a['ativo'] !== 1) {
+            throw new HttpException('Acesso de administrador da plataforma desativado.', 403);
+        }
+        $sessao = $this->tokens->emitir((int) $a['id'], 0, (int) $a['token_versao'], true);
+        return [
+            'token' => $sessao['token'],
+            'expira_em' => $sessao['expira_em'],
+            'usuario' => [
+                'id' => (int) $a['id'],
+                'nome' => $a['nome'],
+                'identificador' => $identificador,
+                'perfil' => 'Administrador da plataforma',
+                'permissoes' => [Permissoes::PLATAFORMA_ADMIN],
+                'empresa_id' => null,
+                'empresa' => null,
+                'plataforma' => true,
             ],
         ];
     }
@@ -110,10 +154,10 @@ final class AuthService
      */
     public function autenticar(?string $authorization): Contexto
     {
-        if ($authorization === null || !preg_match('/^Bearer\s+(\S+)$/i', trim($authorization), $m)) {
-            throw new HttpException('Autenticação necessária.', 401);
+        $claims = $this->claims($authorization);
+        if ($claims['plat']) {
+            throw new HttpException('A conta do administrador da plataforma não acessa os dados de uma biblioteca.', 403);
         }
-        $claims = $this->tokens->validar($m[1]);
 
         $stmt = $this->pdo->prepare(
             'SELECT u.id, u.nome, u.ativo, u.acesso_sistema, u.token_versao,
@@ -144,6 +188,47 @@ final class AuthService
             $u['perfil'],
             self::permissoes($u['permissoes'])
         );
+    }
+
+    /** Rotas /api/v1/plataforma/*: so o administrador da plataforma, ativo e com a sessao em vigor. */
+    public function autenticarPlataforma(?string $authorization): ContextoPlataforma
+    {
+        $claims = $this->claims($authorization);
+        if (!$claims['plat']) {
+            throw new HttpException('Acesso restrito ao administrador da plataforma.', 403);
+        }
+        $stmt = $this->pdo->prepare(
+            'SELECT id, nome, email, ativo, token_versao FROM administradores_plataforma WHERE id = :id LIMIT 1'
+        );
+        $stmt->execute([':id' => $claims['sub']]);
+        $a = $stmt->fetch();
+        if (!$a || (int) $a['ativo'] !== 1 || (int) $a['token_versao'] !== $claims['ver']) {
+            throw new HttpException(self::MSG_SESSAO, 401);
+        }
+        return new ContextoPlataforma((int) $a['id'], $a['nome'], $a['email']);
+    }
+
+    /** /auth/me e /auth/logout: aceitam os dois tipos de conta. */
+    public function sessao(?string $authorization): Contexto|ContextoPlataforma
+    {
+        return $this->claims($authorization)['plat']
+            ? $this->autenticarPlataforma($authorization)
+            : $this->autenticar($authorization);
+    }
+
+    public function logoutPlataforma(ContextoPlataforma $ctx): void
+    {
+        $this->pdo->prepare('UPDATE administradores_plataforma SET token_versao = token_versao + 1 WHERE id = :id')
+            ->execute([':id' => $ctx->adminId]);
+    }
+
+    /** @return array{sub: int, emp: int, ver: int, plat: bool} */
+    private function claims(?string $authorization): array
+    {
+        if ($authorization === null || !preg_match('/^Bearer\s+(\S+)$/i', trim($authorization), $m)) {
+            throw new HttpException('Autenticação necessária.', 401);
+        }
+        return $this->tokens->validar($m[1]);
     }
 
     /** Invalida todos os tokens do usuario (todos os aparelhos). */

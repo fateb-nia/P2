@@ -21,6 +21,9 @@ final class Permissoes
     public const HISTORICO_EMPRESA = 'historico.empresa';
     public const AUDITORIA_VER = 'auditoria.ver';
 
+    /** Exclusiva do administrador da plataforma; fora do catalogo, nao pode ser dada a perfil de empresa. */
+    public const PLATAFORMA_ADMIN = 'plataforma.admin';
+
     /** @return array<string, string> codigo => descricao */
     public static function catalogo(): array
     {

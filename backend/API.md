@@ -75,18 +75,19 @@ Cria numa transação: empresa ativa, os 4 perfis padrão e o admin (senha em ha
   "usuario": {
     "id": 1, "nome": "Ana Beatriz", "identificador": "ana@fateb.br",
     "perfil": "Admin", "permissoes": ["*"],
-    "empresa_id": 1, "empresa": "Instituição FATEB"
+    "empresa_id": 1, "empresa": "Instituição FATEB", "plataforma": false
   }
 }
 ```
 - `expira_em` em UTC; validade padrão 24 h.
 - `empresa_id` é só informativo (a API nunca o aceita de volta).
+- `plataforma: true` = é o **administrador da plataforma** (seção 10): `empresa_id` e `empresa` vêm `null`, `permissoes` é `["plataforma.admin"]`. O app deve abrir o painel da plataforma em vez das telas da biblioteca.
 
 | Status | Mensagem |
 |---|---|
 | 400 | `Informe o e-mail, RA ou CPF e a senha.` |
 | 401 | `Credenciais inválidas.` (qualquer dado errado; usuário de balcão também) |
-| 403 | `Empresa inativa. ...` · `Usuário inativo. ...` · `Usuário sem acesso ao sistema. ...` (só com a senha certa) |
+| 403 | `Empresa inativa. ...` · `Usuário inativo. ...` · `Usuário sem acesso ao sistema. ...` · `Acesso de administrador da plataforma desativado.` (só com a senha certa) |
 | 409 | `Este RA/CPF está ligado a mais de um cadastro. Entre com o seu e-mail.` |
 
 ### GET /api/v1/auth/me
@@ -461,9 +462,36 @@ Erros: **403** sem `auditoria.ver` · **400** data fora do formato.
 
 ---
 
+## 10. Painel do administrador da plataforma (dono do software)
+
+Decisão de 10/12/2026: existe um **administrador da plataforma**, fora de todas as empresas, criado **só pelo terminal no servidor** (`bin/criar-admin-plataforma.php`, senha de no mínimo 8 caracteres). Ele entra pela **mesma tela de login**, com o e-mail, e o app mostra a tela do painel quando o login vier com `"plataforma": true`.
+
+- O token dele **só** vale nas rotas `/api/v1/plataforma/*` (e em `/auth/me` e `/auth/logout`). Em qualquer rota de biblioteca → **403** `A conta do administrador da plataforma não acessa os dados de uma biblioteca.`
+- Token de usuário de empresa (inclusive Admin) nas rotas da plataforma → **403** `Acesso restrito ao administrador da plataforma.`
+- O e-mail dele é único no sistema todo: nenhum usuário ou autocadastro pode usá-lo (**409**). A permissão `plataforma.admin` não pode ser dada a perfil de empresa (**400**).
+- Escolas continuam se cadastrando pelo app e já podem usar na hora; o painel serve para acompanhar e inativar.
+
+### Objeto empresa (painel)
+```json
+{"id": 1, "nome": "FATEB", "cnpj": null, "ativo": true, "criado_em": "2026-11-17 19:43:02",
+ "administrador": {"id": 1, "nome": "Rafael Alencar", "email": "rafael.alencar.lima@fateb.br"},
+ "totais": {"usuarios_ativos": 8, "livros_ativos": 5, "exemplares_ativos": 11, "emprestimos_abertos": 3}}
+```
+`administrador` = o primeiro usuário do perfil Admin da empresa.
+
+| Rota | Detalhe |
+|---|---|
+| `GET /api/v1/plataforma/empresas` | Filtros `ativo=1\|0`, `busca` (nome ou CNPJ). Resposta: `{"sucesso": true, "dados": [empresa], "resumo": {"total", "ativas", "inativas"}}` |
+| `GET /api/v1/plataforma/empresas/{id}` | `{"sucesso": true, "empresa": {...}}` · **404** se não existir |
+| `PATCH /api/v1/plataforma/empresas/{id}/status` | `{"ativo": false}` inativa: ninguém da empresa entra e quem estava logado perde o acesso na próxima requisição. `{"ativo": true}` reativa. **400** se `ativo` não for true/false. Fica registrado na auditoria da empresa (`empresa.inativar` / `empresa.ativar`). |
+
+O painel **não** lê nem altera dados internos das bibliotecas (usuários, livros, empréstimos): só os totais acima.
+
+---
+
 ## Ainda não implementado
 
-- Painel do administrador da plataforma (dono do software).
+- Dashboard/indicadores e biblioteca digital (citados no TAP, sem RF no documento de requisitos).
 
 ## Histórico do contrato
 
@@ -477,3 +505,4 @@ Erros: **403** sem `auditoria.ver` · **400** data fora do formato.
 | 2026-12-06 | pedido de empréstimo pelo app: pedir, aprovar, recusar, cancelar (fluxo do app de 04/12) |
 | 2026-12-09 | reservas: reservar, cancelar, listar com posição na fila (RF14, RF15); histórico pelas listas de empréstimos e reservas (RF16) |
 | 2026-12-09 | auditoria: registro de circulação, cadastros e permissões; consulta com `auditoria.ver` (nova permissão) |
+| 2026-12-10 | administrador da plataforma: login com `plataforma: true`, painel de empresas (listar com totais, ativar/inativar) |

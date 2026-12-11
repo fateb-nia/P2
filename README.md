@@ -88,6 +88,9 @@ Rode um comando por vez, na pasta onde ficam seus projetos (ex.: `C:\projetos`).
    ```
    docker exec -i biblioteca_db mysql -u devuser -pdevpassword biblioteca_nia < backend\database\migrations\012_auditoria.sql
    ```
+   ```
+   docker exec -i biblioteca_db mysql -u devuser -pdevpassword biblioteca_nia < backend\database\migrations\013_plataforma.sql
+   ```
 
 7. Criar uma empresa de teste: pelo app (tela "Cadastre-se") ou pelo terminal (a senha é pedida, mínimo 6 caracteres)
    ```
@@ -95,7 +98,12 @@ Rode um comando por vez, na pasta onde ficam seus projetos (ex.: `C:\projetos`).
    ```
    A empresa nasce com os perfis Admin, Gestor, Operador e Usuario. No app, entre com o e-mail do admin.
 
-8. Testar: abra `http://localhost:8080/` — deve aparecer `{"status":"ok","mensagem":"API Biblioteca NIA rodando!"}`.
+8. (Opcional) Criar o administrador da plataforma (dono do software, fora das empresas; a senha é pedida, mínimo 8 caracteres). No app, ele entra com esse e-mail e vê o painel das empresas.
+   ```
+   docker exec -it biblioteca_api php bin/criar-admin-plataforma.php --nome="Seu Nome" --email=dono@exemplo.com
+   ```
+
+9. Testar: abra `http://localhost:8080/` — deve aparecer `{"status":"ok","mensagem":"API Biblioteca NIA rodando!"}`.
 
 ## Atualizar uma máquina que já tinha o projeto
 
@@ -144,7 +152,8 @@ Pré-requisitos no servidor (Linux): Docker com o plugin compose, portas **80 e 
    docker compose -f docker-compose.prod.yaml up -d --build
    ```
 4. Criar as tabelas: `schema.sql` e as migrations em ordem, como no passo 6 da instalação, trocando `docker exec -i biblioteca_db` por `docker compose -f docker-compose.prod.yaml exec -T db` e usando o usuário e a senha do `.env` de produção.
-5. Testar: `https://SEU_DOMINIO/api/v1/health`. No app, trocar a URL base para `https://SEU_DOMINIO`.
+5. Criar o administrador da plataforma: `docker compose -f docker-compose.prod.yaml exec api php bin/criar-admin-plataforma.php --nome="..." --email=...`
+6. Testar: `https://SEU_DOMINIO/api/v1/health`. No app, trocar a URL base para `https://SEU_DOMINIO`.
 
 Renovação: o serviço `certbot` confere o certificado 2 vezes por dia e o nginx recarrega a cada 6 horas; não há nada a fazer.
 Atualizar a versão: `git pull` e de novo o passo 3. Backup: volume do banco (`db_data`) **e** volume das capas (`capas`).

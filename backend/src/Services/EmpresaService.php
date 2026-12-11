@@ -60,6 +60,9 @@ final class EmpresaService
         if ($erros !== []) {
             throw new ValidacaoException(ucfirst(implode('; ', $erros)) . '.');
         }
+        if (PlataformaService::emailReservado($this->pdo, $email)) {
+            throw new ConflitoException('Este e-mail já está em uso. Use outro e-mail para o administrador.');
+        }
 
         $this->pdo->beginTransaction();
         try {

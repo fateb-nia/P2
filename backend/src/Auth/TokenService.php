@@ -30,22 +30,26 @@ final class TokenService
     }
 
     /** @return array{token: string, expira_em: string} */
-    public function emitir(int $usuarioId, int $empresaId, int $versao): array
+    public function emitir(int $usuarioId, int $empresaId, int $versao, bool $plataforma = false): array
     {
         $agora = time();
         $expira = $agora + $this->validadeSegundos;
-        $token = JWT::encode([
+        $dados = [
             'sub' => $usuarioId,
             'emp' => $empresaId,
             'ver' => $versao,
             'iat' => $agora,
             'exp' => $expira,
-        ], $this->segredo, self::ALGORITMO);
+        ];
+        if ($plataforma) {
+            $dados['plat'] = 1; // administrador da plataforma: sub e o id em administradores_plataforma
+        }
+        $token = JWT::encode($dados, $this->segredo, self::ALGORITMO);
 
         return ['token' => $token, 'expira_em' => gmdate('Y-m-d\TH:i:s\Z', $expira)];
     }
 
-    /** @return array{sub: int, emp: int, ver: int} */
+    /** @return array{sub: int, emp: int, ver: int, plat: bool} */
     public function validar(string $token): array
     {
         JWT::$leeway = 30;
@@ -57,6 +61,11 @@ final class TokenService
         if (!isset($dados->sub, $dados->emp, $dados->ver)) {
             throw new HttpException('Sessão inválida ou expirada.', 401);
         }
-        return ['sub' => (int) $dados->sub, 'emp' => (int) $dados->emp, 'ver' => (int) $dados->ver];
+        return [
+            'sub' => (int) $dados->sub,
+            'emp' => (int) $dados->emp,
+            'ver' => (int) $dados->ver,
+            'plat' => !empty($dados->plat),
+        ];
     }
 }

@@ -236,6 +236,10 @@ final class UsuarioService
         if ($erros !== []) {
             throw new ValidacaoException(ucfirst(implode('; ', $erros)) . '.');
         }
+        // E-mail unico no sistema todo, incluindo o administrador da plataforma (D15).
+        if (PlataformaService::emailReservado($this->pdo, $email)) {
+            throw new ConflitoException('Este e-mail já está em uso.');
+        }
 
         // Regra anti-escalada: nao atribui perfil com permissoes que voce nao tem.
         $permissoesPerfil = json_decode((string) $perfil['permissoes'], true) ?: [];

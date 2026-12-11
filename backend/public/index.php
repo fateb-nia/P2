@@ -6,6 +6,7 @@ require __DIR__ . '/../bootstrap.php';
 
 use App\Auth\AuthService;
 use App\Auth\Contexto;
+use App\Auth\ContextoPlataforma;
 use App\Auth\Permissoes;
 use App\Auth\TokenService;
 use App\Config\Database;
@@ -21,6 +22,7 @@ use App\Services\EmprestimoService;
 use App\Services\LivroService;
 use App\Services\PedidoService;
 use App\Services\PerfilService;
+use App\Services\PlataformaService;
 use App\Services\ReservaService;
 use App\Services\UsuarioService;
 
@@ -60,6 +62,7 @@ if ($raw !== '' && $raw !== false) {
 $authorization = $_SERVER['HTTP_AUTHORIZATION'] ?? (function_exists('getallheaders') ? (getallheaders()['Authorization'] ?? null) : null);
 $auth = fn (): AuthService => new AuthService(Database::getConnection(), new TokenService());
 $logado = fn (): Contexto => $auth()->autenticar($authorization);
+$dono = fn (): ContextoPlataforma => $auth()->autenticarPlataforma($authorization);
 $pdo = fn (): PDO => Database::getConnection();
 
 /** ?ativo=1 / ?ativo=0 / ausente */
@@ -101,21 +104,51 @@ $router->add('POST', '/api/v1/login', function (array $p, array $body) use ($aut
     ));
 });
 
-$router->add('GET', '/api/v1/auth/me', function () use ($logado): void {
-    $ctx = $logado();
+$router->add('GET', '/api/v1/auth/me', function () use ($auth, $authorization): void {
+    $ctx = $auth()->sessao($authorization);
+    if ($ctx instanceof ContextoPlataforma) {
+        Response::ok(['usuario' => [
+            'id' => $ctx->adminId,
+            'nome' => $ctx->nome,
+            'perfil' => 'Administrador da plataforma',
+            'permissoes' => [Permissoes::PLATAFORMA_ADMIN],
+            'empresa_id' => null,
+            'plataforma' => true,
+        ]]);
+    }
     Response::ok(['usuario' => [
         'id' => $ctx->usuarioId,
         'nome' => $ctx->nome,
         'perfil' => $ctx->perfil,
         'permissoes' => $ctx->permissoes,
         'empresa_id' => $ctx->empresaId,
+        'plataforma' => false,
     ]]);
 });
 
 $router->add('POST', '/api/v1/auth/logout', function () use ($auth, $authorization): void {
     $servico = $auth();
-    $servico->logout($servico->autenticar($authorization));
+    $ctx = $servico->sessao($authorization);
+    $ctx instanceof ContextoPlataforma ? $servico->logoutPlataforma($ctx) : $servico->logout($ctx);
     Response::semConteudo();
+});
+
+// --- Painel do administrador da plataforma (dono do software), decisao de 10/12/2026 ------------
+// So o token do administrador da plataforma entra aqui; o de qualquer usuario de empresa recebe 403.
+$router->add('GET', '/api/v1/plataforma/empresas', function () use ($dono, $pdo, $filtroAtivo): void {
+    $dono();
+    $busca = isset($_GET['busca']) && trim((string) $_GET['busca']) !== '' ? trim((string) $_GET['busca']) : null;
+    Response::ok((new PlataformaService($pdo()))->listarEmpresas(['ativo' => $filtroAtivo(), 'busca' => $busca]));
+});
+
+$router->add('GET', '/api/v1/plataforma/empresas/{id}', function (array $p) use ($dono, $pdo): void {
+    $dono();
+    Response::ok(['empresa' => (new PlataformaService($pdo()))->buscarEmpresa((int) $p['id'])]);
+});
+
+$router->add('PATCH', '/api/v1/plataforma/empresas/{id}/status', function (array $p, array $body) use ($dono, $pdo): void {
+    $ctx = $dono();
+    Response::ok(['empresa' => (new PlataformaService($pdo()))->alterarStatusEmpresa($ctx, (int) $p['id'], $body['ativo'] ?? null)]);
 });
 
 // --- RF03: permissoes e perfis ----------------------------------------------
