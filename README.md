@@ -6,6 +6,7 @@ No Docker: `db` (MySQL), `api` (PHP-FPM) e `web` (nginx, que recebe as requisiç
 
 - Contrato da API: [`backend/API.md`](backend/API.md)
 - Migrations do banco: [`backend/database/migrations/README.md`](backend/database/migrations/README.md)
+- Coleção do Postman (todas as rotas + roteiro de testes): [`docs/postman/`](docs/postman/README.md)
 
 ## Pré-requisitos
 
