@@ -1,0 +1,3682 @@
+{
+  "info": {
+    "_postman_id": "3db86d23-160b-55c1-b86e-4a7208f5fada",
+    "name": "Biblioteca NIA - API v1",
+    "description": "Todas as rotas da API (backend/API.md). Rodando as pastas 00 a 11 em ordem (Collection Runner ou Newman), o roteiro cria uma escola nova, passa por todos os modulos e prova o isolamento entre empresas. baseUrl padrao: http://localhost:8080. Para a pasta 11, preencha emailPlataforma e senhaPlataforma nas variaveis da colecao (nao salve a senha no Git).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "sufixo",
+      "value": ""
+    },
+    {
+      "key": "empresaId",
+      "value": ""
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "tokenAluno",
+      "value": ""
+    },
+    {
+      "key": "tokenB",
+      "value": ""
+    },
+    {
+      "key": "tokenPlataforma",
+      "value": ""
+    },
+    {
+      "key": "emailPlataforma",
+      "value": ""
+    },
+    {
+      "key": "senhaPlataforma",
+      "value": ""
+    },
+    {
+      "key": "perfilId",
+      "value": ""
+    },
+    {
+      "key": "alunoId",
+      "value": ""
+    },
+    {
+      "key": "balcaoId",
+      "value": ""
+    },
+    {
+      "key": "categoriaId",
+      "value": ""
+    },
+    {
+      "key": "editoraId",
+      "value": ""
+    },
+    {
+      "key": "autorId",
+      "value": ""
+    },
+    {
+      "key": "livroId",
+      "value": ""
+    },
+    {
+      "key": "livroBId",
+      "value": ""
+    },
+    {
+      "key": "exemplar1Id",
+      "value": ""
+    },
+    {
+      "key": "exemplar2Id",
+      "value": ""
+    },
+    {
+      "key": "exemplar3Id",
+      "value": ""
+    },
+    {
+      "key": "exemplarBId",
+      "value": ""
+    },
+    {
+      "key": "tombo1",
+      "value": ""
+    },
+    {
+      "key": "emprestimoId",
+      "value": ""
+    },
+    {
+      "key": "emprestimo2Id",
+      "value": ""
+    },
+    {
+      "key": "emprestimoBId",
+      "value": ""
+    },
+    {
+      "key": "pedidoId",
+      "value": ""
+    },
+    {
+      "key": "pedido2Id",
+      "value": ""
+    },
+    {
+      "key": "reservaId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "00 Status",
+      "description": "Sem login.",
+      "item": [
+        {
+          "name": "Raiz",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": []
+            },
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Health (banco conectado)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "health"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('banco conectado', () => pm.expect(pm.response.json().banco).to.eql('conectado'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "01 Acesso (RF01, RF02)",
+      "description": "Autocadastro de uma escola nova a cada execucao ({{sufixo}}) e login do admin. O token fica em {{token}}.",
+      "item": [
+        {
+          "name": "Autocadastro de empresa + admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/empresas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "empresas"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"empresa\": {\n    \"nome\": \"Escola Postman {{sufixo}}\"\n  },\n  \"admin\": {\n    \"nome\": \"Admin Postman\",\n    \"email\": \"admin{{sufixo}}@postman.teste\",\n    \"senha\": \"Senha123\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('sufixo', String(Date.now()).slice(-9));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = true', () => pm.expect(j.sucesso).to.eql(true));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('empresaId', pm.response.json().empresa_id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login do admin (e-mail)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "login"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identificador\": \"admin{{sufixo}}@postman.teste\",\n  \"senha\": \"Senha123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = true', () => pm.expect(j.sucesso).to.eql(true));",
+                  "pm.test('perfil Admin com *', () => pm.expect(pm.response.json().usuario.permissoes).to.include('*'));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('token', pm.response.json().token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login com senha errada (401)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "login"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identificador\": \"admin{{sufixo}}@postman.teste\",\n  \"senha\": \"errada\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401', () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = false', () => pm.expect(j.sucesso).to.eql(false));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Quem sou eu",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "me"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = true', () => pm.expect(j.sucesso).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rota protegida sem token (401)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/livros",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "livros"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401', () => pm.expect(pm.response.code).to.be.oneOf([401]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = false', () => pm.expect(j.sucesso).to.eql(false));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 Perfis (RF03)",
+      "description": "Exige perfis.gerenciar.",
+      "item": [
+        {
+          "name": "Catalogo de permissoes",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/permissoes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "permissoes"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = true', () => pm.expect(j.sucesso).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listar perfis",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/perfis?ativo=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "perfis"
+              ],
+              "query": [
+                {
+                  "key": "ativo",
+                  "value": "1"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = true', () => pm.expect(j.sucesso).to.eql(true));",
+                  "pm.test('4 perfis padrao', () => pm.expect(pm.response.json().dados.length).to.be.at.least(4));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Criar perfil",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/perfis",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "perfis"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Monitor {{sufixo}}\",\n  \"permissoes\": [\n    \"acervo.gerenciar\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = true', () => pm.expect(j.sucesso).to.eql(true));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('perfilId', pm.response.json().perfil.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Editar perfil",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/perfis/{{perfilId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "perfis",
+                "{{perfilId}}"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Monitor {{sufixo}}\",\n  \"permissoes\": [\n    \"acervo.gerenciar\",\n    \"historico.empresa\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = true', () => pm.expect(j.sucesso).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Inativar perfil",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/perfis/{{perfilId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "perfis",
+                "{{perfilId}}",
+                "status"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ativo\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = true', () => pm.expect(j.sucesso).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Permissao inexistente (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/perfis",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "perfis"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Hacker\",\n  \"permissoes\": [\n    \"plataforma.admin\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.expect(pm.response.code).to.be.oneOf([400]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = false', () => pm.expect(j.sucesso).to.eql(false));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 Usuarios (RF04)",
+      "description": "Aluno com acesso ao app e usuario de balcao (RN22).",
+      "item": [
+        {
+          "name": "Criar aluno",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/usuarios",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "usuarios"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Aluno Postman\",\n  \"email\": \"aluno{{sufixo}}@postman.teste\",\n  \"ra\": \"RA{{sufixo}}\",\n  \"perfil\": \"Usuario\",\n  \"acesso_sistema\": true,\n  \"senha\": \"Senha123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = true', () => pm.expect(j.sucesso).to.eql(true));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('alunoId', pm.response.json().usuario.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Criar usuario de balcao",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/usuarios",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "usuarios"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Leitor Balcao\",\n  \"ra\": \"B{{sufixo}}\",\n  \"perfil\": \"Usuario\",\n  \"acesso_sistema\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = true', () => pm.expect(j.sucesso).to.eql(true));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('balcaoId', pm.response.json().usuario.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listar usuarios",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/usuarios?busca=Postman",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "usuarios"
+              ],
+              "query": [
+                {
+                  "key": "busca",
+                  "value": "Postman"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = true', () => pm.expect(j.sucesso).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ver aluno",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/usuarios/{{alunoId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "usuarios",
+                "{{alunoId}}"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = true', () => pm.expect(j.sucesso).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Editar aluno",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/usuarios/{{alunoId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "usuarios",
+                "{{alunoId}}"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Aluno Postman Silva\",\n  \"email\": \"aluno{{sufixo}}@postman.teste\",\n  \"ra\": \"RA{{sufixo}}\",\n  \"perfil\": \"Usuario\",\n  \"acesso_sistema\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = true', () => pm.expect(j.sucesso).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "RA repetido (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/usuarios",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "usuarios"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Outro\",\n  \"ra\": \"RA{{sufixo}}\",\n  \"perfil\": \"Usuario\",\n  \"acesso_sistema\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.expect(pm.response.code).to.be.oneOf([409]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = false', () => pm.expect(j.sucesso).to.eql(false));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login do aluno pelo RA",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "login"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identificador\": \"RA{{sufixo}}\",\n  \"senha\": \"Senha123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = true', () => pm.expect(j.sucesso).to.eql(true));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('tokenAluno', pm.response.json().token);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 Categorias, editoras e autores (RF05-RF07)",
+      "description": "Mesmas rotas para os tres tipos.",
+      "item": [
+        {
+          "name": "Criar categoria",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/categorias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "categorias"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Tecnologia {{sufixo}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = true', () => pm.expect(j.sucesso).to.eql(true));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('categoriaId', pm.response.json().categoria.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Criar editora",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/editoras",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "editoras"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Editora {{sufixo}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = true', () => pm.expect(j.sucesso).to.eql(true));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('editoraId', pm.response.json().editora.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Criar autor",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/autores",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "autores"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Autor {{sufixo}}\",\n  \"nacionalidade\": \"Brasil\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = true', () => pm.expect(j.sucesso).to.eql(true));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('autorId', pm.response.json().autor.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listar categorias ativas",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/categorias?ativo=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "categorias"
+              ],
+              "query": [
+                {
+                  "key": "ativo",
+                  "value": "1"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = true', () => pm.expect(j.sucesso).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Editar autor",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/autores/{{autorId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "autores",
+                "{{autorId}}"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Autor {{sufixo}}\",\n  \"nacionalidade\": \"Portugal\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = true', () => pm.expect(j.sucesso).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Nome repetido (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/categorias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "categorias"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"tecnologia {{sufixo}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.expect(pm.response.code).to.be.oneOf([409]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = false', () => pm.expect(j.sucesso).to.eql(false));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05 Livros e exemplares (RF08-RF11, RF17)",
+      "description": "Livro A com 2 exemplares (circulacao) e livro B com 1 exemplar (reservas).",
+      "item": [
+        {
+          "name": "Criar livro A com 2 exemplares",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/livros",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "livros"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"titulo\": \"Livro A {{sufixo}}\",\n  \"autores\": [\n    {{autorId}}\n  ],\n  \"categorias\": [\n    {{categoriaId}}\n  ],\n  \"editora_id\": {{editoraId}},\n  \"ano\": \"2024\",\n  \"localizacao\": \"Corredor 1\",\n  \"tombo_inicial\": \"A{{sufixo}}\",\n  \"quantidade_exemplares\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = true', () => pm.expect(j.sucesso).to.eql(true));",
+                  "const l = pm.response.json().livro;",
+                  "pm.test('2 exemplares', () => pm.expect(l.exemplares.length).to.eql(2));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('livroId', pm.response.json().livro.id);",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('exemplar1Id', pm.response.json().livro.exemplares[0].id);",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('exemplar2Id', pm.response.json().livro.exemplares[1].id);",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('tombo1', pm.response.json().livro.exemplares[0].tombo);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Criar livro B com 1 exemplar",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/livros",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "livros"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"titulo\": \"Livro B {{sufixo}}\",\n  \"autores\": [\n    {{autorId}}\n  ],\n  \"categorias\": [\n    {{categoriaId}}\n  ],\n  \"editora_id\": {{editoraId}},\n  \"tombo_inicial\": \"B{{sufixo}}\",\n  \"quantidade_exemplares\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = true', () => pm.expect(j.sucesso).to.eql(true));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('livroBId', pm.response.json().livro.id);",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('exemplarBId', pm.response.json().livro.exemplares[0].id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar catalogo (RF11)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/livros?busca=Livro A",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "livros"
+              ],
+              "query": [
+                {
+                  "key": "busca",
+                  "value": "Livro A"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = true', () => pm.expect(j.sucesso).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Catalogo paginado",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/livros?pagina=1&por_pagina=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "livros"
+              ],
+              "query": [
+                {
+                  "key": "pagina",
+                  "value": "1"
+                },
+                {
+                  "key": "por_pagina",
+                  "value": "1"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = true', () => pm.expect(j.sucesso).to.eql(true));",
+                  "const j2 = pm.response.json();",
+                  "pm.test('1 por pagina', () => pm.expect(j2.dados.length).to.eql(1));",
+                  "pm.test('total 2 livros', () => pm.expect(j2.paginacao.total).to.eql(2));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pagina invalida (400)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/livros?pagina=0",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "livros"
+              ],
+              "query": [
+                {
+                  "key": "pagina",
+                  "value": "0"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.expect(pm.response.code).to.be.oneOf([400]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = false', () => pm.expect(j.sucesso).to.eql(false));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ver livro A",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/livros/{{livroId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "livros",
+                "{{livroId}}"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = true', () => pm.expect(j.sucesso).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Editar livro A",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/livros/{{livroId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "livros",
+                "{{livroId}}"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"titulo\": \"Livro A {{sufixo}} (2a ed.)\",\n  \"autores\": [\n    {{autorId}}\n  ],\n  \"categorias\": [\n    {{categoriaId}}\n  ],\n  \"editora_id\": {{editoraId}},\n  \"ano\": \"2025\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = true', () => pm.expect(j.sucesso).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Adicionar exemplar ao livro A",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/livros/{{livroId}}/exemplares",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "livros",
+                "{{livroId}}",
+                "exemplares"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tombo\": \"A{{sufixo}}-3\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = true', () => pm.expect(j.sucesso).to.eql(true));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('exemplar3Id', pm.response.json().exemplar.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Exemplar em manutencao (RF17)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/exemplares/{{exemplar3Id}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "exemplares",
+                "{{exemplar3Id}}",
+                "status"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Manutencao\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = true', () => pm.expect(j.sucesso).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Perdido sem motivo (400)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/exemplares/{{exemplar3Id}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "exemplares",
+                "{{exemplar3Id}}",
+                "status"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Perdido\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.expect(pm.response.code).to.be.oneOf([400]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = false', () => pm.expect(j.sucesso).to.eql(false));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Inativar exemplar",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/exemplares/{{exemplar3Id}}/ativo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "exemplares",
+                "{{exemplar3Id}}",
+                "ativo"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ativo\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = true', () => pm.expect(j.sucesso).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "06 Emprestimos (RF12, RF13, RF18)",
+      "description": "Balcao empresta ao aluno, renova; o aluno solicita a devolucao e o balcao confirma.",
+      "item": [
+        {
+          "name": "Emprestar exemplar 1 ao aluno",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/emprestimos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "emprestimos"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"exemplar_id\": {{exemplar1Id}},\n  \"usuario_id\": {{alunoId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = true', () => pm.expect(j.sucesso).to.eql(true));",
+                  "pm.test('status Aberto', () => pm.expect(pm.response.json().emprestimo.status).to.eql('Aberto'));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('emprestimoId', pm.response.json().emprestimo.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mesmo exemplar de novo (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/emprestimos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "emprestimos"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"exemplar_id\": {{exemplar1Id}},\n  \"usuario_id\": {{balcaoId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.expect(pm.response.code).to.be.oneOf([409]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = false', () => pm.expect(j.sucesso).to.eql(false));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listar emprestimos abertos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/emprestimos?situacao=abertos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "emprestimos"
+              ],
+              "query": [
+                {
+                  "key": "situacao",
+                  "value": "abertos"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = true', () => pm.expect(j.sucesso).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Renovar",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/emprestimos/{{emprestimoId}}/renovar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "emprestimos",
+                "{{emprestimoId}}",
+                "renovar"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = true', () => pm.expect(j.sucesso).to.eql(true));",
+                  "pm.test('1 renovacao restante', () => pm.expect(pm.response.json().emprestimo.renovacoes_restantes).to.eql(1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Aluno ve so os proprios",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/emprestimos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "emprestimos"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAluno}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = true', () => pm.expect(j.sucesso).to.eql(true));",
+                  "pm.test('so do aluno', () => pm.response.json().dados.forEach(e => pm.expect(e.usuario.id).to.eql(Number(pm.collectionVariables.get('alunoId'))))) ;"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Aluno solicita devolucao",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/emprestimos/{{emprestimoId}}/solicitar-devolucao",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "emprestimos",
+                "{{emprestimoId}}",
+                "solicitar-devolucao"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAluno}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = true', () => pm.expect(j.sucesso).to.eql(true));",
+                  "pm.test('Aguardando Confirmacao', () => pm.expect(pm.response.json().emprestimo.status).to.eql('Aguardando Confirmação'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Balcao confirma devolucao",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/emprestimos/{{emprestimoId}}/confirmar-devolucao",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "emprestimos",
+                "{{emprestimoId}}",
+                "confirmar-devolucao"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"situacao\": \"Devolvido\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = true', () => pm.expect(j.sucesso).to.eql(true));",
+                  "pm.test('Devolvido', () => pm.expect(pm.response.json().emprestimo.status).to.eql('Devolvido'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "07 Pedidos pelo app",
+      "description": "O aluno pede, o balcao recusa um e aprova outro (vira emprestimo).",
+      "item": [
+        {
+          "name": "Aluno pede livro A",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/pedidos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "pedidos"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAluno}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"livro_id\": {{livroId}},\n  \"observacao\": \"Para o TCC\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = true', () => pm.expect(j.sucesso).to.eql(true));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('pedidoId', pm.response.json().pedido.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pedido repetido (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/pedidos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "pedidos"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAluno}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"livro_id\": {{livroId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.expect(pm.response.code).to.be.oneOf([409]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = false', () => pm.expect(j.sucesso).to.eql(false));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Balcao recusa",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/pedidos/{{pedidoId}}/recusar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "pedidos",
+                "{{pedidoId}}",
+                "recusar"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"motivo\": \"Teste de recusa\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = true', () => pm.expect(j.sucesso).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Aluno pede de novo",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/pedidos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "pedidos"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAluno}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"livro_id\": {{livroId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = true', () => pm.expect(j.sucesso).to.eql(true));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('pedido2Id', pm.response.json().pedido.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Aluno nao aprova (403)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/pedidos/{{pedido2Id}}/aprovar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "pedidos",
+                "{{pedido2Id}}",
+                "aprovar"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAluno}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403', () => pm.expect(pm.response.code).to.be.oneOf([403]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = false', () => pm.expect(j.sucesso).to.eql(false));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Balcao aprova (vira emprestimo)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/pedidos/{{pedido2Id}}/aprovar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "pedidos",
+                "{{pedido2Id}}",
+                "aprovar"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = true', () => pm.expect(j.sucesso).to.eql(true));",
+                  "pm.test('Aprovado', () => pm.expect(pm.response.json().pedido.status).to.eql('Aprovado'));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('emprestimo2Id', pm.response.json().emprestimo.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listar pedidos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/pedidos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "pedidos"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = true', () => pm.expect(j.sucesso).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "08 Reservas (RF14-RF16)",
+      "description": "Livro B emprestado ao balcao; o aluno reserva; a devolucao separa o exemplar para ele; ele cancela e o exemplar volta.",
+      "item": [
+        {
+          "name": "Emprestar livro B ao usuario de balcao",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/emprestimos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "emprestimos"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"exemplar_id\": {{exemplarBId}},\n  \"usuario_id\": {{balcaoId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = true', () => pm.expect(j.sucesso).to.eql(true));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('emprestimoBId', pm.response.json().emprestimo.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reservar com exemplar disponivel (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reservas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reservas"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAluno}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"livro_id\": {{livroId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => pm.expect(pm.response.code).to.be.oneOf([409]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = false', () => pm.expect(j.sucesso).to.eql(false));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Aluno reserva livro B",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reservas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reservas"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAluno}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"livro_id\": {{livroBId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = true', () => pm.expect(j.sucesso).to.eql(true));",
+                  "pm.test('1o da fila', () => pm.expect(pm.response.json().reserva.posicao_fila).to.eql(1));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('reservaId', pm.response.json().reserva.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Devolver livro B (separa para o aluno)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/emprestimos/{{emprestimoBId}}/confirmar-devolucao",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "emprestimos",
+                "{{emprestimoBId}}",
+                "confirmar-devolucao"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"situacao\": \"Devolvido\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = true', () => pm.expect(j.sucesso).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reserva disponivel para retirada",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reservas/{{reservaId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reservas",
+                "{{reservaId}}"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAluno}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = true', () => pm.expect(j.sucesso).to.eql(true));",
+                  "pm.test('Disponivel para Retirada', () => pm.expect(pm.response.json().reserva.status).to.eql('Disponível para Retirada'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Aluno cancela a reserva",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reservas/{{reservaId}}/cancelar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reservas",
+                "{{reservaId}}",
+                "cancelar"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAluno}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = true', () => pm.expect(j.sucesso).to.eql(true));",
+                  "pm.test('Cancelada', () => pm.expect(pm.response.json().reserva.status).to.eql('Cancelada'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Historico do aluno (RF16)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/emprestimos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "emprestimos"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAluno}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = true', () => pm.expect(j.sucesso).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "09 Auditoria",
+      "description": "So quem tem auditoria.ver (Admin).",
+      "item": [
+        {
+          "name": "Auditoria de emprestimos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auditoria?acao=emprestimo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auditoria"
+              ],
+              "query": [
+                {
+                  "key": "acao",
+                  "value": "emprestimo"
+                }
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = true', () => pm.expect(j.sucesso).to.eql(true));",
+                  "pm.test('registrou emprestimos', () => pm.expect(pm.response.json().total).to.be.above(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Aluno sem permissao (403)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auditoria",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auditoria"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAluno}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403', () => pm.expect(pm.response.code).to.be.oneOf([403]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = false', () => pm.expect(j.sucesso).to.eql(false));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "10 Isolamento entre empresas (RNF01)",
+      "description": "Cria a escola B e prova que ela nao le nem altera nada da escola A.",
+      "item": [
+        {
+          "name": "Autocadastro da escola B",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/empresas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "empresas"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"empresa\": {\n    \"nome\": \"Escola B {{sufixo}}\"\n  },\n  \"admin\": {\n    \"nome\": \"Admin B\",\n    \"email\": \"adminb{{sufixo}}@postman.teste\",\n    \"senha\": \"Senha123\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = true', () => pm.expect(j.sucesso).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login do admin B",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "login"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identificador\": \"adminb{{sufixo}}@postman.teste\",\n  \"senha\": \"Senha123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = true', () => pm.expect(j.sucesso).to.eql(true));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('tokenB', pm.response.json().token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "B tenta ler livro de A (404)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/livros/{{livroId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "livros",
+                "{{livroId}}"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenB}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404', () => pm.expect(pm.response.code).to.be.oneOf([404]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = false', () => pm.expect(j.sucesso).to.eql(false));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "B tenta ler usuario de A (404)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/usuarios/{{alunoId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "usuarios",
+                "{{alunoId}}"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenB}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404', () => pm.expect(pm.response.code).to.be.oneOf([404]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = false', () => pm.expect(j.sucesso).to.eql(false));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "B tenta emprestar exemplar de A (404)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/emprestimos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "emprestimos"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenB}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"exemplar_id\": {{exemplar2Id}},\n  \"usuario_id\": {{alunoId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404', () => pm.expect(pm.response.code).to.be.oneOf([404]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = false', () => pm.expect(j.sucesso).to.eql(false));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "B tenta cancelar reserva de A (404)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reservas/{{reservaId}}/cancelar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reservas",
+                "{{reservaId}}",
+                "cancelar"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenB}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404', () => pm.expect(pm.response.code).to.be.oneOf([404]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = false', () => pm.expect(j.sucesso).to.eql(false));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lista de B nao tem livros de A",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/livros",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "livros"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenB}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = true', () => pm.expect(j.sucesso).to.eql(true));",
+                  "pm.test('lista vazia', () => pm.expect(pm.response.json().dados.length).to.eql(0));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "11 Painel da plataforma",
+      "description": "Precisa das variaveis emailPlataforma e senhaPlataforma (dono criado pelo terminal). Sem elas, a pasta e pulada.",
+      "item": [
+        {
+          "name": "Login do dono da plataforma",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "login"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identificador\": \"{{emailPlataforma}}\",\n  \"senha\": \"{{senhaPlataforma}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('senhaPlataforma')) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = true', () => pm.expect(j.sucesso).to.eql(true));",
+                  "pm.test('plataforma = true', () => pm.expect(pm.response.json().usuario.plataforma).to.eql(true));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('tokenPlataforma', pm.response.json().token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listar empresas",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/plataforma/empresas?busca={{sufixo}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "plataforma",
+                "empresas"
+              ],
+              "query": [
+                {
+                  "key": "busca",
+                  "value": "{{sufixo}}"
+                }
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenPlataforma}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('tokenPlataforma')) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = true', () => pm.expect(j.sucesso).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Inativar a escola A desta execucao",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/plataforma/empresas/{{empresaId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "plataforma",
+                "empresas",
+                "{{empresaId}}",
+                "status"
+              ]
+            },
+            "description": "Inativa a escola A criada nesta execucao e reativa no passo seguinte.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenPlataforma}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ativo\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('tokenPlataforma')) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = true', () => pm.expect(j.sucesso).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin da escola inativa perde o acesso (401)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "me"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('tokenPlataforma')) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401/403', () => pm.expect(pm.response.code).to.be.oneOf([401, 403]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = false', () => pm.expect(j.sucesso).to.eql(false));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reativar a escola",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/plataforma/empresas/{{empresaId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "plataforma",
+                "empresas",
+                "{{empresaId}}",
+                "status"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenPlataforma}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ativo\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.variables.get('tokenPlataforma')) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = true', () => pm.expect(j.sucesso).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin de escola no painel (403)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/plataforma/empresas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "plataforma",
+                "empresas"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403/401', () => pm.expect(pm.response.code).to.be.oneOf([403, 401]));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test('sucesso = false', () => pm.expect(j.sucesso).to.eql(false));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "12 Extras (manual)",
+      "description": "Fora do roteiro automatico. Capa: escolha o arquivo em Body > form-data > capa.",
+      "item": [
+        {
+          "name": "Enviar capa (escolha o arquivo)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/livros/{{livroId}}/capa",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "livros",
+                "{{livroId}}",
+                "capa"
+              ]
+            },
+            "description": "Escolha o arquivo em Body > form-data > capa (JPG, PNG ou WEBP ate 2 MB) e envie.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "capa",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          },
+          "event": []
+        },
+        {
+          "name": "Baixar capa",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/livros/{{livroId}}/capa",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "livros",
+                "{{livroId}}",
+                "capa"
+              ]
+            },
+            "description": ""
+          },
+          "event": []
+        },
+        {
+          "name": "Remover capa",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/livros/{{livroId}}/capa",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "livros",
+                "{{livroId}}",
+                "capa"
+              ]
+            },
+            "description": ""
+          },
+          "event": []
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "logout"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
