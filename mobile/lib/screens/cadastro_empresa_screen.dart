@@ -42,7 +42,7 @@ class _CadastroEmpresaScreenState extends State<CadastroEmpresaScreen> {
     setState(() => _carregando = true);
 
     try {
-      final resposta = await ApiService.cadastrarEmpresa(
+      final resposta = await ApiService.cadastrarEmpresaNomeado(
         nomeEmpresa: _nomeEmpresaCtrl.text,
         cnpj: _cnpjCtrl.text,
         nomeAdmin: _nomeAdminCtrl.text,
